@@ -626,16 +626,44 @@ export function furnitureGeometry(list, y0, { tallTop = null, nearWall = null } 
         break;
       }
       case 'toilet': {
-        const tk = 0.17, bw = hw, u0 = -hl + tk + 0.005, u1 = hl;
-        k.bx(-hl, 0, -bw * 0.92, -hl + tk, 0.78, bw * 0.92, 0.012);                      // cistern block
-        k.bx(-hl - 0.002, 0.78, -bw * 0.96, -hl + tk + 0.012, 0.805, bw * 0.96, 0.008);  // lid
-        const D = (ins, r0 = bw) => { const sh = new THREE.Shape(), r = r0 - ins, cu = u1 - ins - r;
-          sh.moveTo(u0 + ins * 0.5, -r); sh.lineTo(cu, -r); sh.absarc(cu, 0, r, -Math.PI / 2, Math.PI / 2, false); sh.lineTo(u0 + ins * 0.5, r); sh.closePath(); return sh; };
-        const prism = (sh, ya, yb, bev = 0) => { const g = new THREE.ExtrudeGeometry(sh, { depth: yb - ya - 2 * bev, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 1, curveSegments: 12 });
-          g.rotateX(Math.PI / 2); g.translate(0, yb - bev, 0); k.geo(g); };
-        prism(D(0.085), 0, 0.30);
-        prism(D(0.014), 0.30, 0.40, 0.014);
-        prism(D(0.026), 0.405, 0.432, 0.007);
+        // Modern minimalist one-piece sculptural smart toilet (Duravit / TOTO Neorest silhouette)
+        const L = Math.max(0.56, hl * 2), W = Math.max(0.34, Math.min(hw * 2, L * 0.66));
+        const bhl = L / 2, bhw = W / 2, tk = Math.min(0.18, L * 0.27);
+        const u0 = -bhl + tk * 0.65, u1 = bhl;
+        const D = (ins, r0 = bhw, backX = u0) => {
+          const sh = new THREE.Shape(), r = Math.max(0.03, r0 - ins), cu = Math.max(backX + 0.01, u1 - ins - r);
+          sh.moveTo(backX, -r); sh.lineTo(cu, -r);
+          sh.absarc(cu, 0, r, -Math.PI / 2, Math.PI / 2, false);
+          sh.lineTo(backX, r); sh.closePath(); return sh;
+        };
+        const prism = (sh, ya, yb, bev = 0) => {
+          const g = new THREE.ExtrudeGeometry(sh, {
+            depth: Math.max(0.004, yb - ya - 2 * bev),
+            bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, curveSegments: 24,
+          });
+          g.rotateX(Math.PI / 2); g.translate(0, yb - bev, 0); k.geo(g);
+        };
+        // Sculpted tapered ceramic skirt (4-tier smooth contour from floor plinth to rim)
+        prism(D(0.055, bhw, -bhl + 0.02), 0.00, 0.10, 0.012);
+        prism(D(0.036, bhw, -bhl + 0.012), 0.09, 0.24, 0.016);
+        prism(D(0.012, bhw, -bhl + 0.006), 0.22, 0.395, 0.020);
+        // Rear low-profile integrated smart cistern/back-deck with softly rounded corners
+        const backSh = new THREE.Shape();
+        const bx0 = -bhl, bx1 = -bhl + tk, bz = bhw * 0.90, br = 0.032;
+        backSh.moveTo(bx0 + br, -bz); backSh.lineTo(bx1 - br, -bz);
+        backSh.absarc(bx1 - br, -bz + br, br, -Math.PI / 2, 0, false);
+        backSh.lineTo(bx1, bz - br);
+        backSh.absarc(bx1 - br, bz - br, br, 0, Math.PI / 2, false);
+        backSh.lineTo(bx0 + br, bz);
+        backSh.absarc(bx0 + br, bz - br, br, Math.PI / 2, Math.PI, false);
+        backSh.lineTo(bx0, -bz + br);
+        backSh.absarc(bx0 + br, -bz + br, br, Math.PI, Math.PI * 1.5, false);
+        prism(backSh, 0.00, 0.54, 0.014);
+        // Slim contoured seat & closed lid (flush modern profile)
+        prism(D(0.016, bhw, -bhl + tk * 0.55), 0.395, 0.425, 0.009);
+        prism(D(0.024, bhw, -bhl + tk * 0.62), 0.422, 0.448, 0.008);
+        // Minimalist dual-flush button plate on top rear deck
+        k.bx(-bhl + tk * 0.36, 0.54, -0.045, -bhl + tk * 0.68, 0.552, 0.045, 0.004);
         break;
       }
       case 'shower': {

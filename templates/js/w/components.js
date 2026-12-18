@@ -426,7 +426,36 @@ export function buildComponents({ data, floors, site, siteM, scene, order }) {
       buildCasing(d, F.M, g, d.y ?? Lv.floor, inW);
       doors.push(c); byId.set('door:' + d.id, c);
     }
-    for (const c of D.curtains || []) {
+    const curtainList = (D.curtains && D.curtains.length) ? D.curtains : (() => {
+      // Auto-synthesize full-height pleated curtains on major windows (L >= 1.4m) when white.json omits curtains[]
+      const wins = D.windows || [];
+      if (!wins.length) return [];
+      const pts = (D.slab || []).flat();
+      let cx = 0, cz = 0;
+      if (pts.length) { for (const p of pts) { cx += p[0]; cz += p[1]; } cx /= pts.length; cz /= pts.length; }
+      const out = [];
+      wins.forEach((w, idx) => {
+        const a = w.a || w[0], b = w.b || w[1];
+        if (!a || !b) return;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 1.35) return;
+        const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+        let nx = -uz, nz = ux;
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        if ((cx - mx) * nx + (cz - mz) * nz < 0) { nx = -nx; nz = -nz; }
+        const off = 0.16;
+        out.push({
+          id: `auto-c-${f}-${idx}`,
+          a: [a[0] + nx * off, a[1] + nz * off],
+          b: [b[0] + nx * off, b[1] + nz * off],
+          n: [nx, nz],
+          y0: Lv.floor,
+          y1: Lv.ceil - 0.04,
+        });
+      });
+      return out;
+    })();
+    for (const c of curtainList) {
       const k = buildCurtain(c, F.M, g, f, Lv);
       if (k) { curtains.push(k); byId.set('curtain:' + c.id, k); }
     }

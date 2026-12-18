@@ -30,6 +30,9 @@ function copyDir(src, dst, { overwrite = true } = {}) {
 fs.copyFileSync(path.join(tplDir, 'proposal.html'), path.join(projectDir, 'proposal.html'));
 copyDir(path.join(tplDir, 'css'), path.join(projectDir, 'css'), { overwrite: true });
 copyDir(path.join(tplDir, 'js'), path.join(projectDir, 'js'), { overwrite: true });
+if (fs.existsSync(path.join(tplDir, 'assets'))) {
+  copyDir(path.join(tplDir, 'assets'), path.join(projectDir, 'assets'), { overwrite: false });
+}
 
 // 2. Ensure asset & output directories exist (and ensure empty debug/cad_<F>.json fallback so static servers never log 404)
 for (const sub of ['docs', 'assets/cover_mood', 'assets/refs', 'renders_nb3', 'debug']) {

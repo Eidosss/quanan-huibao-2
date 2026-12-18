@@ -3,11 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>3D 空间提案 · Loong Proposal</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;600;700;900&display=swap" rel="stylesheet">
 <style>
   :root {
     --paper: #F8F9FA;
@@ -19,6 +16,8 @@
     --klein: #002FA7;
     --sans: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
     --serif: 'Source Han Serif SC', 'Source Han Serif CN', 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
+    --kai: 'STKaiti', 'Kaiti SC', 'KaiTi', 'BiauKai', 'FangSong', 'Noto Serif SC', serif;
+    --cover-font: var(--serif);
     --mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
     --ease: cubic-bezier(.22, .61, .36, 1);
     --easeIO: cubic-bezier(.65, .05, .25, 1);
@@ -141,13 +140,42 @@
   #cover .stageText.show { opacity: 1; transform: translate(-50%, -50%); filter: blur(0); }
   #cover .stageText.out { opacity: 0; transform: translate(-50%, -54%); filter: blur(3px); }
   #coverTitle {
-    font-family: var(--serif); font-weight: 900;
+    font-family: var(--cover-font); font-weight: 900;
     font-size: clamp(36px, 3.4vw, 52px); line-height: 1.08; letter-spacing: .08em;
   }
   #coverSlogan {
-    font-family: var(--serif); font-weight: 300;
+    font-family: var(--cover-font); font-weight: 300;
     font-size: clamp(18px, 1.65vw, 25px); line-height: 1.45; letter-spacing: .05em;
   }
+  body[data-cover-font="sans"] { --cover-font: var(--sans); }
+  body[data-cover-font="sans"] #coverTitle { font-weight: 700; letter-spacing: .12em; }
+  body[data-cover-font="kai"] { --cover-font: var(--kai); }
+  body[data-cover-font="kai"] #coverTitle { font-weight: 600; letter-spacing: .14em; }
+  body[data-cover-font="editorial"] { --cover-font: var(--serif); }
+  body[data-cover-font="editorial"] #coverTitle { font-weight: 300; letter-spacing: .24em; padding-left: .24em; }
+  #coverStudio {
+    position: absolute; left: 50%; bottom: 9.2vh; transform: translateX(-50%);
+    margin: 0; text-align: center; white-space: nowrap;
+    font: 500 11.5px/1.4 var(--sans); letter-spacing: .22em; padding-left: .22em;
+    color: rgba(28, 32, 38, .72);
+    text-shadow: 0 1px 14px rgba(255, 255, 255, .86);
+    opacity: 0; transition: opacity .9s ease .25s;
+  }
+  #cover.on #coverStudio:not(:empty) { opacity: 1; }
+  #coverCue {
+    position: fixed; z-index: 10; left: 50%; bottom: 3.4vh; transform: translateX(-50%);
+    all: unset; position: fixed; z-index: 10; left: 50%; bottom: 3.4vh; transform: translateX(-50%);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 16px; border-radius: 99px;
+    background: rgba(255, 255, 255, .74); border: 1px solid rgba(28, 32, 38, .12);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font: 500 11px/1 var(--sans); letter-spacing: .08em; color: var(--ink2);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .5s ease, color .22s ease, border-color .22s ease, background .22s ease, visibility 0s linear .5s;
+  }
+  body.cover-on:not(.free-on) #coverCue { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .65s ease .35s, color .22s ease, border-color .22s ease, background .22s ease, visibility 0s; }
+  #coverCue:hover { color: var(--klein); border-color: rgba(0, 47, 167, .42); background: rgba(255, 255, 255, .92); }
+  body.record #coverCue, body.shot #coverCue { display: none !important; }
 
   /* ---------- compact global typography ---------- */
   .fadeUI { opacity: 0; transform: translateY(4px); pointer-events: none;
@@ -190,11 +218,249 @@
   .ln.gl { border-top: 2.4px solid rgba(0, 47, 167, .85); }
 
   /* ---------- storage ---------- */
-  #stor { position: fixed; z-index: 8; right: 3.6vw; bottom: 5.2vh; text-align: right; }
+  #stor { position: fixed; z-index: 8; right: 2.8vw; bottom: 2.6vh; text-align: right; }
   #stor .tog { margin-top: 0; justify-content: flex-end; gap: 14px; }
   #stor .tog button { padding-bottom: 5px; border-bottom: 1px solid transparent; }
   #stor .tog button.on { color: var(--klein); border-bottom-color: var(--klein); }
   #stor .hint { margin-top: 8px; font: 400 10px/1 var(--sans); letter-spacing: .02em; color: var(--mute); }
+
+  /* ---------- storage spec & budget configurator (flagship) ---------- */
+  #storSpec {
+    position: fixed; z-index: 9; right: 2.8vw; top: max(66px, 7.6vh); bottom: 8.6vh; width: min(448px, 35.5vw);
+    display: flex; flex-direction: column; padding: 13px 16px; border-radius: 14px;
+    background: rgba(255, 255, 255, .94); border: 1px solid rgba(28, 32, 38, .12);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 12px 36px rgba(15, 20, 30, .10);
+    color: var(--ink); font-family: var(--sans);
+  }
+  #storSpec.collapsed { bottom: auto; }
+  #storSpec.collapsed .sp-tabs, #storSpec.collapsed .sp-body { display: none; }
+  #storSpec .sp-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #storSpec .sp-title { font: 600 13px/1.2 var(--sans); letter-spacing: .04em; color: var(--ink); }
+  #storSpec .sp-acts { display: flex; align-items: center; gap: 6px; }
+  #storSpec .sp-export {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    font: 500 10.5px/1 var(--sans); color: #fff; background: var(--klein);
+    padding: 5px 10px; border-radius: 99px; transition: background .2s ease;
+  }
+  #storSpec .sp-export:hover { background: #0038c7; }
+  #storSpec .sp-toggle {
+    all: unset; cursor: pointer; font: 500 10.5px/1 var(--sans); color: var(--ink2);
+    padding: 5px 9px; border-radius: 99px; background: rgba(28, 32, 38, .07);
+  }
+  #storSpec .sp-total {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(0, 47, 167, .07), rgba(0, 47, 167, .02));
+    border: 1px solid rgba(0, 47, 167, .16);
+  }
+  #storSpec .sp-price { font: 700 22px/1.15 var(--mono); color: var(--klein); letter-spacing: -.01em; }
+  #storSpec .sp-price small { font: 500 10.5px/1 var(--sans); margin-left: 4px; color: var(--ink2); }
+  #storSpec .sp-sub { margin-top: 5px; font: 400 10.5px/1.4 var(--mono); color: var(--ink2); display: flex; justify-content: space-between; }
+  #storSpec .sp-summary { margin-top: 6px; font: 400 10px/1.45 var(--sans); color: var(--mute); }
+  #storSpec .sp-base {
+    margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 10px; border-radius: 8px;
+    background: rgba(28, 32, 38, .04); border: 1px solid rgba(28, 32, 38, .10);
+  }
+  #storSpec .sp-base input {
+    width: 74px; border: none; background: transparent; outline: none;
+    font: 600 13px/1 var(--mono); color: var(--klein); text-align: right;
+  }
+  #storSpec .sp-base span { font: 400 10.5px/1 var(--sans); color: var(--mute); }
+  #storSpec .sp-tabs {
+    margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 3px; border-radius: 9px; background: rgba(28, 32, 38, .05);
+  }
+  #storSpec .sp-tab {
+    all: unset; cursor: pointer; text-align: center; padding: 6px 4px; border-radius: 7px;
+    font: 500 11px/1 var(--sans); color: var(--ink2); transition: all .18s ease;
+  }
+  #storSpec .sp-tab.on { background: #fff; color: var(--klein); box-shadow: 0 1px 6px rgba(15, 20, 30, .08); }
+  #storSpec .sp-body { margin-top: 10px; overflow-y: auto; padding-right: 2px; flex: 1 1 auto; -webkit-overflow-scrolling: touch; }
+  #storSpec .sp-pane { display: none; flex-direction: column; gap: 9px; }
+  #storSpec .sp-pane.on { display: flex; }
+  #storSpec .sp-row {
+    padding: 8px 10px; border-radius: 10px;
+    border-left: 3px solid rgba(0, 47, 167, .35);
+    background: rgba(244, 246, 250, .86);
+  }
+  #storSpec .sp-row.c-style { background: #f2f5fc; border-left-color: #002FA7; }
+  #storSpec .sp-row.c-board { background: #faf5ee; border-left-color: #b47b3c; }
+  #storSpec .sp-row.c-door  { background: #f3f4fa; border-left-color: #516091; }
+  #storSpec .sp-row.c-color { background: #f1f7f4; border-left-color: #3d7a64; }
+  #storSpec .sp-row.c-stone { background: #f4f5f7; border-left-color: #64748b; }
+  #storSpec .sp-row.c-paint { background: #fbf4f1; border-left-color: #b06552; }
+  #storSpec .sp-row.c-hw    { background: #fbf8ec; border-left-color: #b0892b; }
+  #storSpec .sp-row label { display: flex; align-items: center; justify-content: space-between; font: 600 10.5px/1.2 var(--sans); color: var(--ink); margin-bottom: 6px; }
+  #storSpec .sp-row label span:last-child { font-weight: 500; color: var(--ink2); }
+  #storSpec .sp-export-row { margin-top: 4px; display: flex; }
+  #storSpec .sp-export-row .sp-export { width: 100%; justify-content: center; padding: 9px 14px; font-size: 12px; font-weight: 600; border-radius: 10px; }
+  #storSpec .sp-note-box {
+    padding: 9px 10px; border-radius: 10px;
+    background: #f6f7fa; border: 1px solid rgba(28, 32, 38, .10);
+    border-left: 3px solid var(--klein);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #storSpec .sp-note-hd {
+    display: flex; align-items: center; justify-content: space-between;
+    font: 600 10.5px/1.2 var(--sans); color: var(--ink);
+  }
+  #storSpec .sp-note-hd small { font: 400 9.5px/1 var(--sans); color: var(--mute); }
+  #storSpec .sp-note-box textarea {
+    width: 100%; min-height: 76px; resize: vertical; padding: 7px 9px; border-radius: 8px;
+    border: 1px solid rgba(28, 32, 38, .12); background: rgba(255, 255, 255, .92);
+    font: 400 11.5px/1.55 var(--sans); color: var(--ink); outline: none;
+    user-select: text; -webkit-user-select: text;
+    transition: border-color .18s ease;
+  }
+  #storSpec .sp-note-box textarea:focus { border-color: var(--klein); }
+  #storSpec .sp-note-box textarea::placeholder { color: rgba(28, 32, 38, .38); }
+  #storSpec .sp-grab { display: none; }
+  #storSpec .sp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  #storSpec .sp-chip {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 8px; border-radius: 7px; font: 400 10.5px/1.15 var(--sans);
+    border: 1px solid rgba(28, 32, 38, .12); background: rgba(255, 255, 255, .82); color: var(--ink2);
+    transition: all .18s ease;
+  }
+  #storSpec .sp-chip:hover { border-color: rgba(0, 47, 167, .42); color: var(--ink); }
+  #storSpec .sp-chip.on { background: var(--klein); border-color: var(--klein); color: #fff; }
+  #storSpec .sp-chip .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .2); flex: none; }
+  #storSpec .sp-chip .add { font: 400 9.5px/1 var(--mono); opacity: .78; }
+  #storSpec .sp-groups { display: flex; flex-direction: column; gap: 5px; }
+  #storSpec .sp-gitem {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; border-radius: 8px; cursor: pointer; font: 400 11px/1.25 var(--sans);
+    background: rgba(28, 32, 38, .025); transition: background .18s ease;
+  }
+  #storSpec .sp-gitem:hover, #storSpec .sp-gitem.on { background: rgba(0, 47, 167, .09); }
+  #storSpec .sp-gitem b { font: 600 11px/1 var(--mono); color: var(--klein); }
+  #storSpec .sp-gitem small { font: 400 9.5px/1 var(--mono); color: var(--mute); margin-left: 4px; }
+  #storSpec .sp-breakdown {
+    padding: 8px 10px; border-radius: 8px; background: rgba(28, 32, 38, .03);
+    font: 400 10px/1.6 var(--mono); color: var(--ink2);
+  }
+  #storSpec .sp-lock { margin-top: 8px; text-align: center; font: 400 10px/1.2 var(--sans); color: var(--mute); }
+  body.free-on #storSpec, body.record #storSpec { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+  /* ---------- center material sample showcase (slides in when inspecting finish/door/stone/board) ---------- */
+  #storPreview {
+    position: fixed; z-index: 10; left: 36vw; right: calc(min(440px, 35vw) + 3.2vw); top: 50%;
+    transform: translateY(-48%) scale(.97);
+    max-width: 500px; margin: 0 auto; border-radius: 16px; overflow: hidden;
+    background: rgba(255, 255, 255, .95); border: 1px solid rgba(28, 32, 38, .12);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 18px 48px rgba(15, 20, 30, .15);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .42s var(--ease), transform .46s var(--ease), visibility 0s linear .42s;
+  }
+  #storPreview.on {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transform: translateY(-50%) scale(1);
+    transition: opacity .42s var(--ease), transform .46s var(--ease), visibility 0s;
+  }
+  body.free-on #storPreview, body.record #storPreview { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  #storPreview .pv-imgWrap { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #eceef1; overflow: hidden; touch-action: pan-y; }
+  #storPreview .pv-imgWrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .24s ease, transform .45s var(--ease); }
+  #storPreview.on .pv-imgWrap img { transform: scale(1.02); }
+  #storPreview .pv-nav {
+    all: unset; cursor: pointer; position: absolute; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(18, 24, 36, .62); color: #fff; font: 600 18px/1 var(--sans);
+    backdrop-filter: blur(8px); transition: background .2s ease, transform .2s ease;
+  }
+  #storPreview .pv-nav:hover { background: var(--klein); transform: translateY(-50%) scale(1.06); }
+  #storPreview .pv-nav.prev { left: 10px; }
+  #storPreview .pv-nav.next { right: 10px; }
+  #storPreview .pv-idx {
+    position: absolute; left: 12px; top: 12px; padding: 5px 10px; border-radius: 99px;
+    background: rgba(18, 24, 36, .66); color: #fff; font: 500 10.5px/1 var(--mono);
+    letter-spacing: .04em; backdrop-filter: blur(8px);
+  }
+  #storPreview .pv-swatch {
+    position: absolute; left: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 99px; background: rgba(255, 255, 255, .90);
+    font: 500 11px/1 var(--sans); color: var(--ink); box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+  }
+  #storPreview .pv-swatch i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); }
+  #storPreview .pv-close {
+    all: unset; cursor: pointer; position: absolute; right: 12px; top: 12px;
+    padding: 6px 12px; border-radius: 99px; background: rgba(18, 24, 36, .72); color: #fff;
+    font: 500 11px/1 var(--sans); letter-spacing: .04em; backdrop-filter: blur(8px);
+    transition: background .2s ease;
+  }
+  #storPreview .pv-close:hover { background: var(--klein); }
+  #storPreview .pv-info { padding: 14px 18px 16px; }
+  #storPreview .pv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #storPreview .pv-cat { font: 500 10px/1 var(--mono); letter-spacing: .08em; color: var(--klein); text-transform: uppercase; }
+  #storPreview .pv-price { font: 600 12px/1 var(--mono); color: var(--klein); }
+  #storPreview .pv-title { margin: 6px 0 4px; font: 700 17px/1.25 var(--serif); color: var(--ink); letter-spacing: .03em; }
+  #storPreview .pv-desc { margin: 0; font: 400 12px/1.55 var(--sans); color: var(--ink2); }
+  #storPreview .pv-thumbs {
+    margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  #storPreview .pv-th {
+    all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    border-radius: 8px; padding: 3px; border: 1.5px solid transparent;
+    background: rgba(28, 32, 38, .03); transition: all .18s ease;
+  }
+  #storPreview .pv-th:hover { border-color: rgba(0, 47, 167, .38); }
+  #storPreview .pv-th.on { border-color: var(--klein); background: rgba(0, 47, 167, .07); }
+  #storPreview .pv-th img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; display: block; }
+  #storPreview .pv-th span { font: 500 10.5px/1.2 var(--sans); color: var(--ink2); text-align: center; padding-bottom: 2px; }
+  #storPreview .pv-th.on span { color: var(--klein); }
+  /* PC desktop only: dock #storPreview cleanly inside the bottom of #storSpec so the 3D model stays 100% unobstructed */
+  body.pc-dock-preview #storPreview {
+    position: relative; left: auto; right: auto; top: auto; bottom: auto; z-index: 1;
+    transform: none; max-width: none; width: 100%; margin: 10px 0 2px;
+    border-radius: 12px; box-shadow: 0 4px 16px rgba(15, 20, 30, .06);
+    display: none; opacity: 1; visibility: visible; pointer-events: auto; transition: none;
+  }
+  body.pc-dock-preview #storPreview.on { display: block; transform: none; }
+  body.pc-dock-preview #storPreview .pv-imgWrap { aspect-ratio: 16 / 6.6; }
+  body.pc-dock-preview #storPreview .pv-info { padding: 8px 11px 9px; }
+  body.pc-dock-preview #storPreview .pv-cat { font-size: 9.5px; }
+  body.pc-dock-preview #storPreview .pv-price { font-size: 11px; white-space: nowrap; }
+  body.pc-dock-preview #storPreview .pv-title { font-size: 13.5px; margin: 3px 0 2px; }
+  body.pc-dock-preview #storPreview .pv-desc { font-size: 10.5px; line-height: 1.4; }
+  body.pc-dock-preview #storPreview .pv-thumbs { margin-top: 6px; gap: 6px; }
+  body.pc-dock-preview #storPreview .pv-th img { aspect-ratio: 16 / 7.5; }
+  body.pc-dock-preview #storPreview .pv-th span { font-size: 10px; }
+  body.pc-dock-preview #storPreview .pv-idx,
+  body.pc-dock-preview #storPreview .pv-close { display: none !important; }
+  /* PC desktop typography & spacing scale-up inside #storSpec (mobile <=820px stays compact) */
+  @media (min-width: 821px) {
+    #storSpec { width: min(490px, 37.5vw); padding: 16px 18px; }
+    #storSpec .sp-title { font-size: 16px; }
+    #storSpec .sp-toggle { font-size: 12px; padding: 6px 12px; }
+    #storSpec .sp-total { padding: 12px 14px; }
+    #storSpec .sp-price { font-size: 28px; }
+    #storSpec .sp-price small { font-size: 12.5px; }
+    #storSpec .sp-sub { font-size: 12.5px; margin-top: 6px; }
+    #storSpec .sp-summary { font-size: 12px; margin-top: 7px; }
+    #storSpec .sp-base { padding: 8px 12px; margin-top: 10px; }
+    #storSpec .sp-base span { font-size: 12px; }
+    #storSpec .sp-base input { font-size: 15px; width: 84px; }
+    #storSpec .sp-tabs { margin-top: 12px; }
+    #storSpec .sp-tab { font-size: 13px; padding: 8px 6px; }
+    #storSpec .sp-pane { gap: 11px; }
+    #storSpec .sp-row { padding: 11px 13px; }
+    #storSpec .sp-row label { font-size: 12.5px; margin-bottom: 8px; }
+    #storSpec .sp-chips { gap: 7px; }
+    #storSpec .sp-chip { font-size: 12.5px; padding: 7px 11px; border-radius: 8px; }
+    #storSpec .sp-chip .dot { width: 11px; height: 11px; }
+    #storSpec .sp-chip .add { font-size: 11px; }
+    #storSpec .sp-breakdown { font-size: 12px; padding: 10px 12px; }
+    #storSpec .sp-gitem { font-size: 13px; padding: 8px 10px; }
+    #storSpec .sp-gitem b { font-size: 13px; }
+    #storSpec .sp-gitem small { font-size: 11px; }
+    #storSpec .sp-note-hd { font-size: 12.5px; }
+    #storSpec .sp-note-hd small { font-size: 11px; }
+    #storSpec .sp-note-box textarea { font-size: 13px; min-height: 90px; }
+    #storSpec .sp-export-row .sp-export { font-size: 13.5px; padding: 11px 16px; }
+    #storSpec .sp-lock { font-size: 11.5px; margin-top: 10px; }
+  }
 
   /* ---------- solar ---------- */
   #solar { position: fixed; z-index: 8; left: 50%; bottom: 7.4vh; width: min(520px, 56vw); transform: translateX(-50%); }
@@ -244,12 +510,31 @@
   body.night .swCap, body.night .tog button { color: rgba(255, 255, 255, .52); }
   body.night .tog button:hover, body.night .tog button.on { color: #fff; }
 
-  /* ---------- dots ---------- */
-  #dots { position: fixed; z-index: 9; left: 50vw; bottom: 2.8vh; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 8px; padding: 6px;
-    transition: left .85s var(--ease), opacity .6s ease; }
-  body.split #dots { left: 26.5vw; }
-  body.cover-on #dots { opacity: 0; pointer-events: none; }
+  /* ---------- dots + prev/next nav ---------- */
+  #navDock {
+    position: fixed; z-index: 9; left: 50vw; bottom: 2.2vh; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 10px;
+    transition: left .85s var(--ease), opacity .5s ease;
+  }
+  body.split #navDock { left: 26.5vw; }
+  body.cover-on #navDock, body.free-on #navDock, body.record #navDock { opacity: 0; pointer-events: none; }
+  #navDock .navBtn {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 26px; padding: 0 10px; border-radius: 99px;
+    background: rgba(255, 255, 255, .78); border: 1px solid rgba(28, 32, 38, .13);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: var(--ink2); font: 500 11px/1 var(--sans); letter-spacing: .04em;
+    transition: all .2s ease;
+  }
+  #navDock .navBtn:hover:not(:disabled) { border-color: rgba(0, 47, 167, .45); color: var(--klein); background: rgba(255, 255, 255, .94); }
+  #navDock .navBtn:disabled { opacity: .32; cursor: default; }
+  body.night #navDock .navBtn, body.plate-on:not(.end-on) #navDock .navBtn {
+    background: rgba(18, 24, 36, .52); border-color: rgba(255, 255, 255, .22); color: rgba(255, 255, 255, .86);
+  }
+  body.night #navDock .navBtn:hover:not(:disabled), body.plate-on:not(.end-on) #navDock .navBtn:hover:not(:disabled) {
+    background: rgba(18, 24, 36, .78); border-color: rgba(255, 255, 255, .52); color: #fff;
+  }
+  #dots { display: flex; align-items: center; gap: 8px; padding: 6px; }
   #dots button { all: unset; cursor: pointer; width: 5px; height: 5px; border-radius: 99px; background: rgba(28, 32, 38, .22);
     transition: width .4s var(--ease), background .3s ease; }
   #dots button:hover { background: rgba(28, 32, 38, .55); }
@@ -257,8 +542,20 @@
   body.night #dots button, body.plate-on:not(.end-on) #dots button { background: rgba(255, 255, 255, .48); box-shadow: 0 0 6px rgba(0,0,0,.14); }
   body.night #dots button.on, body.plate-on:not(.end-on) #dots button.on { background: rgba(255, 255, 255, .96); }
 
-  #veil { position: fixed; inset: 0; z-index: 20; background: var(--paper); pointer-events: none; opacity: 1; transition: opacity .8s ease; }
+  #veil {
+    position: fixed; inset: 0; z-index: 20; background: var(--paper); pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    opacity: 1; transition: opacity .75s ease;
+  }
   body.ready #veil { opacity: 0; }
+  #veil .v-title { font: 600 22px/1.2 var(--serif); letter-spacing: .24em; padding-left: .24em; color: var(--ink); }
+  #veil .v-sub { font: 400 11px/1 var(--sans); letter-spacing: .12em; color: var(--mute); }
+  #veil .v-bar { width: 160px; height: 2px; border-radius: 2px; background: rgba(0, 47, 167, .12); overflow: hidden; position: relative; }
+  #veil .v-bar::after {
+    content: ""; position: absolute; left: -45%; top: 0; width: 45%; height: 100%;
+    background: var(--klein); border-radius: 2px; animation: veilSlide 1.25s ease-in-out infinite;
+  }
+  @keyframes veilSlide { 0% { left: -45%; } 100% { left: 105%; } }
   body.shot #veil, body.shot .fadeUI, body.shot #ending, body.shot #ending *, body.shot #cover .stageText { transition: none !important; }
   body.record #dots, body.record #freeBtn, body.record #freeHud { display: none !important; }
 
@@ -292,6 +589,7 @@
   body.free-on #stage { opacity: 1 !important; cursor: grab; }
   body.free-on #stage:active { cursor: grabbing; }
   body.free-on.pan-mode #stage { cursor: move; }
+  body.free-on.measure-on #stage { cursor: crosshair !important; }
   body.free-on #cadWrap, body.free-on #plateWrap, body.free-on #wall, body.free-on #hl,
   body.free-on #coverFilm, body.free-on #cover, body.free-on #ending, body.free-on #legend, body.free-on #solar,
   body.free-on #stor, body.free-on #liv, body.free-on #dots {
@@ -396,6 +694,155 @@
   #freeHud .ic { width: 30px; padding: 0; font: 500 15px/1 var(--mono); }
   #freeHud .hint { font: 400 10px/1 var(--sans); letter-spacing: .04em; color: var(--mute); white-space: nowrap; }
   body.night #freeHud .hint { color: rgba(255, 255, 255, .52); }
+  #freeKelvinBar {
+    display: none; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 99px;
+    background: rgba(24, 30, 42, .88); border: 1px solid rgba(255, 255, 255, .16);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .34);
+  }
+  body.free-on.night #freeKelvinBar { display: flex; }
+  #freeKelvinBar .kl-lbl { font: 500 10.5px/1 var(--sans); color: rgba(255, 255, 255, .56); padding: 0 6px; letter-spacing: .04em; }
+  #freeKelvinBar button { height: 26px; padding: 0 11px; font-size: 11px; border-radius: 99px; color: rgba(255, 255, 255, .74); }
+  #freeKelvinBar button.on { background: rgba(255, 255, 255, .94); color: #1c2026; font-weight: 600; }
+  #freeKelvinBar .kdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  #freeKelvinBar .ksep { width: 1px; height: 14px; background: rgba(255, 255, 255, .16); margin: 0 4px; }
+  #freeOverlay {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 10;
+    pointer-events: none; overflow: visible; display: none;
+  }
+  body.free-on #freeOverlay { display: block; }
+  #freeOverlay text { font-family: var(--sans); }
+  #freeOverlay .rm-lbl { pointer-events: auto; cursor: pointer; }
+  #freeOverlay .rm-lbl:hover rect { stroke-opacity: 1; }
+  body.free-on.measure-on #freeOverlay .rm-lbl { pointer-events: none; }
+  #freeOverlay .m-del { pointer-events: auto; cursor: pointer; }
+  #freeOverlay .m-del:hover circle { fill: #dc2626; }
+
+  /* ---------- 白模空间: top-center measurement bar (replicated from 空间白模) ---------- */
+  #measBar {
+    position: fixed; z-index: 14; left: 50%; top: 2.6vh; transform: translate(-50%, -10px);
+    display: none; align-items: center; gap: 8px; padding: 6px 8px 6px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, .92); border: 1px solid rgba(28, 32, 38, .12);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 28px rgba(15, 20, 30, .12);
+    font: 500 11.5px/1 var(--sans); color: var(--ink);
+    opacity: 0; pointer-events: none; transition: opacity .26s ease, transform .26s ease;
+  }
+  body.free-on.measure-on #measBar {
+    display: flex; opacity: 1; pointer-events: auto; transform: translate(-50%, 0);
+  }
+  body.night #measBar {
+    background: rgba(24, 30, 42, .88); border-color: rgba(255, 255, 255, .18); color: rgba(245, 248, 255, .92);
+  }
+  #measBar .mb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--klein); flex: none; }
+  body.night #measBar .mb-dot { background: #6ea1ff; }
+  #measBar .mb-tip { white-space: nowrap; font-size: 11.5px; letter-spacing: .02em; padding-right: 4px; }
+  #measBar button {
+    all: unset; cursor: pointer; height: 26px; padding: 0 11px; border-radius: 999px;
+    font: 500 11px/1 var(--sans); color: var(--ink2); background: rgba(28, 32, 38, .06);
+    transition: background .18s ease, color .18s ease, opacity .18s ease;
+  }
+  #measBar button:hover:not(:disabled) { background: rgba(28, 32, 38, .12); color: var(--ink); }
+  #measBar button:disabled { opacity: .38; cursor: default; }
+  body.night #measBar button { color: rgba(255, 255, 255, .78); background: rgba(255, 255, 255, .10); }
+  body.night #measBar button:hover:not(:disabled) { background: rgba(255, 255, 255, .18); color: #fff; }
+  #measBar button.mb-exit { background: var(--klein); color: #fff; }
+  #measBar button.mb-exit:hover { background: #0038c7; color: #fff; }
+
+  /* ---------- 白模空间: top-right compass reset ---------- */
+  #freeCompass {
+    position: fixed; z-index: 12; right: 2.4vw; top: calc(2.4vh + 42px);
+    width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(255, 255, 255, .84); border: 1px solid rgba(28, 32, 38, .14);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px rgba(15, 20, 30, .08);
+    transition: border-color .22s ease, transform .22s ease;
+  }
+  body.free-on #freeCompass { display: flex; }
+  #freeCompass:hover { border-color: var(--klein); transform: scale(1.05); }
+  body.night #freeCompass { background: rgba(24, 30, 42, .80); border-color: rgba(255, 255, 255, .20); }
+  #freeCompass .cp-n { position: absolute; top: 3px; font: 600 8px/1 var(--sans); color: var(--klein); pointer-events: none; }
+  body.night #freeCompass .cp-n { color: #8fa8ff; }
+  #freeCompass svg { width: 24px; height: 24px; margin-top: 4px; transition: transform .08s linear; }
+
+  /* ---------- mobile & tablet responsive adaptation ---------- */
+  @media (max-width: 820px) {
+    #chap { left: 16px; top: max(14px, env(safe-area-inset-top)); font-size: 13.5px; }
+    #chap small { display: none; }
+    #freeBtn { right: 14px; top: max(12px, env(safe-area-inset-top)); padding: 6px 11px; font-size: 11px; }
+    #coverTitle { font-size: clamp(28px, 8.5vw, 42px); white-space: normal; padding: 0 20px; }
+    #coverSlogan { font-size: clamp(14px, 4.2vw, 19px); white-space: normal; width: 88vw; }
+    #coverStudio { bottom: 11vh; font-size: 10.5px; letter-spacing: .16em; }
+    #coverCue { bottom: max(22px, env(safe-area-inset-bottom)); padding: 9px 20px; font-size: 12px; }
+    #navDock, body.split #navDock { left: 50vw; bottom: max(12px, env(safe-area-inset-bottom)); gap: 6px; max-width: 96vw; }
+    #navDock .navBtn { height: 32px; padding: 0 12px; font-size: 11.5px; white-space: nowrap; flex: none; }
+    #dots { gap: 4px; padding: 4px 2px; max-width: 38vw; overflow: hidden; }
+    #dots button { width: 4px; height: 4px; }
+    #dots button.on { width: 12px; }
+    #legend { left: 14px; right: 14px; bottom: 58px; font-size: 10px; }
+    .lg { flex-wrap: wrap; gap: 8px 12px; white-space: normal; }
+    #solar { width: 90vw; bottom: 64px; }
+    .seasons { gap: 14px; margin-bottom: 12px; }
+    #stor { right: 14px; top: 52px; bottom: auto; }
+    #stor .hint { display: none; }
+    #storPreview {
+      left: 3vw; right: 3vw; top: auto; bottom: 52px; max-width: none;
+      transform: translateY(10px) scale(.98); max-height: 46vh; overflow-y: auto;
+    }
+    #storPreview.on { transform: translateY(0) scale(1); }
+    #storPreview .pv-imgWrap { aspect-ratio: 16 / 8.2; }
+    #storPreview .pv-info { padding: 10px 12px 12px; }
+    #storPreview .pv-title { font-size: 14.5px; }
+    #storPreview .pv-desc { font-size: 11px; }
+    #storPreview .pv-thumbs { margin-top: 8px; gap: 6px; }
+    #storSpec {
+      left: 3vw; right: 3vw; width: 94vw; top: auto; bottom: 52px;
+      max-height: 44vh; padding: 6px 12px 11px; border-radius: 16px;
+      transition: max-height .34s var(--ease), box-shadow .34s ease;
+    }
+    #storSpec.expanded {
+      max-height: 78vh;
+      box-shadow: 0 -8px 34px rgba(15, 20, 30, .18);
+    }
+    #storSpec .sp-grab {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 4px 0 6px; cursor: ns-resize; touch-action: none;
+    }
+    #storSpec .sp-grab i { width: 38px; height: 4px; border-radius: 99px; background: rgba(28, 32, 38, .22); }
+    #storSpec .sp-grab span { font: 500 9.5px/1 var(--sans); color: var(--mute); letter-spacing: .04em; }
+    #storSpec .sp-price { font-size: 19px; }
+    #storSpec .sp-tab { font-size: 10.5px; padding: 6px 2px; }
+    #storPreview {
+      left: 4vw; right: 4vw; width: 92vw; top: 56px; transform: translateY(0) scale(.97);
+      max-width: none; max-height: 40vh; display: flex; flex-direction: column;
+    }
+    #storPreview.on { transform: translateY(0) scale(1); }
+    #storPreview .pv-imgWrap { aspect-ratio: 16 / 8.5; flex: none; }
+    #storPreview .pv-info { padding: 10px 13px 12px; overflow-y: auto; }
+    #storPreview .pv-title { font-size: 14.5px; margin: 4px 0 2px; }
+    #storPreview .pv-desc { font-size: 11px; line-height: 1.45; }
+    #wall {
+      top: 50vh; bottom: 54px; left: 0; right: 0;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 20px), transparent 100%);
+              mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 20px), transparent 100%);
+    }
+    #liv { left: 14px; right: 14px; width: auto; top: 52px; bottom: auto; }
+    .swBar { width: 160px; }
+    .swCap { white-space: normal; font-size: 10px; }
+    #freeHud { bottom: max(14px, env(safe-area-inset-bottom)); width: 94vw; }
+    #freeHud .bar { max-width: 94vw; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #freeHud .bar::-webkit-scrollbar { display: none; }
+    #freeHud button { flex: none; padding: 0 10px; font-size: 11px; }
+    #freeHud .hint { display: none; }
+    #freeKelvinBar { max-width: 94vw; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #freeKelvinBar::-webkit-scrollbar { display: none; }
+    #freeKelvinBar button { flex: none; padding: 0 9px; font-size: 10.5px; }
+    #measBar { top: max(54px, calc(env(safe-area-inset-top) + 42px)); max-width: 94vw; padding: 5px 8px 5px 10px; gap: 5px; font-size: 10.5px; }
+    #measBar .mb-tip { font-size: 10.5px; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
+    #measBar button { height: 24px; padding: 0 8px; font-size: 10px; }
+    #freeCompass { right: 12px; top: max(52px, calc(env(safe-area-inset-top) + 40px)); width: 38px; height: 38px; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -410,6 +857,7 @@
 <div id="plateWrap"></div>
 <div id="tint"></div>
 <svg id="hl" xmlns="http://www.w3.org/2000/svg"></svg>
+<svg id="freeOverlay" xmlns="http://www.w3.org/2000/svg"></svg>
 <div id="wall"></div>
 
 <section id="coverFilm" aria-hidden="true">
@@ -419,7 +867,9 @@
 <section id="cover">
   <h1 id="coverTitle" class="stageText"></h1>
   <p id="coverSlogan" class="stageText"></p>
+  <p id="coverStudio"></p>
 </section>
+<button id="coverCue" type="button" title="点击或按右方向键开始浏览">开始浏览 ›</button>
 
 <section id="ending" aria-label="终章">
   <i class="vrule"></i>
@@ -427,9 +877,10 @@
   <i class="hrule"></i>
   <p class="endName" id="endName"></p>
   <p class="endMeta" id="endMeta"></p>
+  <p class="endMeta" id="endStudio"></p>
   <div class="endActs">
     <button id="endRestart" type="button">重新浏览</button>
-    <button id="endTwin" type="button" class="pri">进入数字孪生</button>
+    <button id="endTwin" type="button" class="pri">进入白模空间</button>
   </div>
 </section>
 
@@ -458,9 +909,78 @@
   </div>
   <div class="lg" data-b="6">
     <span><i class="sw kl"></i>收纳柜体<b class="k" id="lgStor"></b></span>
+    <span>投影面积<b class="k" id="lgProj"></b></span>
     <span>总容积<b class="k" id="lgVol"></b></span>
   </div>
 </div>
+
+<div id="storPreview" aria-label="定制材质与造型大图预览">
+  <div class="pv-imgWrap" id="spPrevSwipe">
+    <img id="spPrevImg" src="" alt="定制材质样板" />
+    <span class="pv-idx" id="spPrevIdx">1 / 3 · 左右滑动</span>
+    <button type="button" class="pv-nav prev" id="spPrevLeft" aria-label="上一款">‹</button>
+    <button type="button" class="pv-nav next" id="spPrevRight" aria-label="下一款">›</button>
+    <span class="pv-swatch" id="spPrevSwatch" style="display:none"><i id="spPrevDot"></i><span id="spPrevHex"></span></span>
+    <button type="button" class="pv-close" id="spPrevClose">✕ 返回全屋模型</button>
+  </div>
+  <div class="pv-info">
+    <div class="pv-top"><span class="pv-cat" id="spPrevCat"></span><span class="pv-price" id="spPrevPrice"></span></div>
+    <h3 class="pv-title" id="spPrevTitle"></h3>
+    <p class="pv-desc" id="spPrevDesc"></p>
+    <div class="pv-thumbs" id="spPrevThumbs"></div>
+  </div>
+</div>
+
+<aside id="storSpec" class="fadeUI" aria-label="全屋定制设计配置与预算估算">
+  <div class="sp-grab" id="spGrab" title="上滑拉大展示面 / 下滑恢复"><i></i><span id="spGrabTxt">上滑拉大展示面</span></div>
+  <div class="sp-hd">
+    <span class="sp-title">全屋定制设计 · 预算系统</span>
+    <div class="sp-acts">
+      <button type="button" class="sp-toggle" id="spToggle">收起</button>
+    </div>
+  </div>
+  <div class="sp-total">
+    <div class="sp-price" id="spTotalPrice">¥0<small>元</small></div>
+    <div class="sp-sub"><span id="spAreaReadout">总投影 0.0 m²</span><span id="spUnitReadout">综合 ¥0/m²</span></div>
+    <div class="sp-summary" id="spSummary"></div>
+    <div class="sp-base">
+      <span>基准价 ¥</span>
+      <input id="spBasePrice" type="number" min="200" max="20000" step="50" value="1280" />
+      <span>/ m² × 投影面积</span>
+    </div>
+  </div>
+  <div class="sp-tabs" role="tablist">
+    <button type="button" class="sp-tab on" data-tab="board">板材 · 造型 · 颜色</button>
+    <button type="button" class="sp-tab" data-tab="finish">岩板 · 油漆 · 五金</button>
+    <button type="button" class="sp-tab" data-tab="budget">分区预算明细</button>
+  </div>
+  <div class="sp-body">
+    <div class="sp-pane on" data-pane="board">
+      <div class="sp-row c-style"><label><span>风格板型体系</span><span id="spStyleAdd">基准含</span></label><div class="sp-chips" id="spStyleChips"></div></div>
+      <div class="sp-row c-board"><label><span>板材材质</span><span id="spBoardAdd">基准含</span></label><div class="sp-chips" id="spBoardChips"></div></div>
+      <div class="sp-row c-door"><label><span>门板造型</span><span id="spDoorStyleAdd">基准含</span></label><div class="sp-chips" id="spDoorStyleChips"></div></div>
+      <div class="sp-row c-color"><label><span>饰面颜色（同步 3D 模型）</span><span id="spColorName">克莱因蓝</span></label><div class="sp-chips" id="spColorChips"></div></div>
+    </div>
+    <div class="sp-pane" data-pane="finish">
+      <div class="sp-row c-stone"><label><span>岩板产品（台面 / 背板 / 岛台）</span><span id="spStoneAdd">基准含</span></label><div class="sp-chips" id="spStoneChips"></div></div>
+      <div class="sp-row c-paint" id="spPaintModeRow"><label><span>油漆工艺</span><span id="spPaintModeName">免漆</span></label><div class="sp-chips" id="spPaintModeChips"></div></div>
+      <div class="sp-row c-paint" id="spPaintColorRow"><label><span>油漆颜色（不加费用 · 同步 3D）</span><span id="spPaintName">羊绒暖白漆</span></label><div class="sp-chips" id="spPaintChips"></div></div>
+      <div class="sp-row c-hw"><label><span>五金与灯光系统</span><span id="spHwAdd">基准含</span></label><div class="sp-chips" id="spHwChips"></div></div>
+    </div>
+    <div class="sp-pane" data-pane="budget">
+      <div class="sp-breakdown" id="spBreakdown"></div>
+      <div class="sp-groups" id="spGroupList"></div>
+      <div class="sp-note-box">
+        <div class="sp-note-hd"><span>预算备注</span><small>同步写入导出 Excel</small></div>
+        <textarea id="spBudgetNote" rows="3" placeholder="可填写工艺约定、含/不含项目、交期或客户特殊需求备注…"></textarea>
+      </div>
+      <div class="sp-export-row">
+        <button type="button" class="sp-export" id="spExportXls" title="导出 Excel (.xls) 全屋定制预算清单">导出 Excel 预算清单</button>
+      </div>
+    </div>
+    <div class="sp-lock">本页已锁定防误触 · 请点击底部「下一步 ›」进入下一章</div>
+  </div>
+</aside>
 
 <div id="stor" class="fadeUI">
   <div class="tog"><button id="btnInPlace">原位</button><button id="btnArray" class="on">阵列</button></div>
@@ -483,34 +1003,69 @@
   <div class="tog"><button id="btnLook">日 / 夜</button><button id="btnCurtain">帘</button></div>
 </div>
 
-<nav id="dots" aria-label="章节"></nav>
-
-<button id="freeBtn" type="button" title="随时切换 3D 数字孪生自由浏览">
-  <svg viewBox="0 0 16 16"><path d="M8 1.6 14 5v6l-6 3.4L2 11V5l6-3.4Z"/><path d="M2 5l6 3.4L14 5M8 8.4V14.4"/></svg>
-  <span id="freeBtnTxt">数字孪生</span>
-</button>
-
-<div id="freeHud" aria-label="3D 数字孪生交互工具栏">
-  <div class="bar">
-    <button id="freeRot" type="button" class="on" title="左键旋转视角">旋转</button>
-    <button id="freePan" type="button" title="左键平移拖拽模型（或按住空格/右键拖动）">平移</button>
-    <span class="sep"></span>
-    <button id="freeDay" type="button" class="on">日间</button>
-    <button id="freeNight" type="button">夜景</button>
-    <span class="sep"></span>
-    <button id="freeDoors" type="button" title="一键开合全部门体（也可直接点击 3D 门扇）">门</button>
-    <button id="freeCurtain" type="button" title="一键开合全部窗帘">窗帘</button>
-    <span class="sep"></span>
-    <button id="freeTour" type="button" title="第一人称小人全屋漫游（同步联动灯光、窗帘与门体）">第一人称漫游</button>
-    <span class="sep"></span>
-    <button id="freeZoomIn" type="button" class="ic" title="放大">＋</button>
-    <button id="freeZoomOut" type="button" class="ic" title="缩小">－</button>
-    <button id="freeReset" type="button" title="复位全景视角">复位</button>
-  </div>
-  <div class="hint">平移或按住空格/右键拖拽看角落 · 点击门扇单独开关 · 第一人称漫游看小人穿行全屋 · ESC 返回</div>
+<div id="navDock" aria-label="章节前后导航">
+  <button id="navPrev" class="navBtn" type="button" title="上一步 (←)">‹ 上一步</button>
+  <nav id="dots" aria-label="章节"></nav>
+  <button id="navNext" class="navBtn" type="button" title="下一步 (→)">下一步 ›</button>
 </div>
 
-<div id="veil"></div>
+<button id="freeBtn" type="button" title="随时切换 3D 白模空间自由浏览（平面转3D模式）">
+  <svg viewBox="0 0 16 16"><path d="M8 1.6 14 5v6l-6 3.4L2 11V5l6-3.4Z"/><path d="M2 5l6 3.4L14 5M8 8.4V14.4"/></svg>
+  <span id="freeBtnTxt">白模空间</span>
+</button>
+
+<div id="measBar" role="region" aria-label="测距控制栏">
+  <i class="mb-dot"></i>
+  <span id="measTip" class="mb-tip">靠近墙边/地面自动吸附起点</span>
+  <button id="measUndo" type="button" disabled>撤销</button>
+  <button id="measClear" type="button" disabled>清空</button>
+  <button id="measExit" type="button" class="mb-exit">退出</button>
+</div>
+
+<button id="freeCompass" type="button" title="回到初始视角 (R)" aria-label="回到初始视角">
+  <span class="cp-n">上</span>
+  <svg id="freeNeedle" viewBox="0 0 24 24">
+    <polygon points="12,3 15.2,12 12,10.4 8.8,12" fill="#002FA7"/>
+    <polygon points="12,21 15.2,12 12,13.6 8.8,12" fill="rgba(120,128,142,0.55)"/>
+  </svg>
+</button>
+
+<div id="freeHud" aria-label="3D 白模空间交互工具栏">
+  <div id="freeKelvinBar" aria-label="夜间灯光场景与色温控制">
+    <button type="button" data-nscene="all" class="on">全屋</button>
+    <button type="button" data-nscene="guest">会客</button>
+    <button type="button" data-nscene="sleep">就寝</button>
+    <span class="ksep"></span>
+    <span class="kl-lbl">色温</span>
+    <button type="button" data-k="3000"><i class="kdot" style="background:#ffb978"></i>3000K</button>
+    <button type="button" data-k="3500" class="on"><i class="kdot" style="background:#ffd7a8"></i>3500K</button>
+    <button type="button" data-k="4000"><i class="kdot" style="background:#fff0dc"></i>4000K</button>
+    <button type="button" data-k="5000"><i class="kdot" style="background:#f2f6ff"></i>5000K</button>
+  </div>
+  <div class="bar">
+    <button id="freePano" type="button" class="on" title="全景三维视角">全景</button>
+    <button id="freeTop" type="button" title="平面顶视视角">顶视</button>
+    <span class="sep"></span>
+    <button id="freeDay" type="button" class="on">日间</button>
+    <button id="freeNight" type="button">夜间</button>
+    <span class="sep"></span>
+    <button id="freeLabels" type="button" class="on" title="显示 / 隐藏房间标注（夜间可点击单个空间标注独立开关灯）">标注</button>
+    <button id="freeMeasure" type="button" title="两点自由测距（自动吸附墙角/边线/正交）· M">测距</button>
+    <span class="sep"></span>
+    <button id="freeDoors" type="button" title="平开 / 推拉 / 口袋门 · D">门 · 关</button>
+    <button id="freeCurtain" type="button" title="一键开合全部窗帘 · C">窗帘 · 开</button>
+    <span class="sep"></span>
+    <button id="freeTour" type="button" title="第一人称小人全屋漫游 · P">漫游</button>
+    <button id="freeCustom" type="button" class="on" title="一步直达第 06 章全屋定制配置与预算">全屋定制</button>
+  </div>
+  <div class="hint">白模空间 · 夜间点击房间标注独立开关灯 · 测距支持墙角/边线/正交自动吸附 (M) · ESC 返回</div>
+</div>
+
+<div id="veil">
+  <div class="v-title">盐城海玥府</div>
+  <div class="v-bar"></div>
+  <div class="v-sub">正在加载 3D 空间提案…</div>
+</div>
 <script>
   {
     const q = new URLSearchParams(location.search);
@@ -518,6 +1073,6 @@
     if (q.has('shot')) document.body.classList.add('shot');
   }
 </script>
-<script type="module" src="js/w/proposal-app.js"></script>
+<script type="module" src="js/w/proposal-app.js?v=1217.8"></script>
 </body>
 </html>

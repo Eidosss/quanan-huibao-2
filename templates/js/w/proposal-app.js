@@ -220,7 +220,7 @@ const BEATS = [
   { b: 3, kind: 'cad',     cadMode: 3, no: '03', title: '平面布置', sub: 'LAYOUT' },
   { b: 4, kind: 'cad',     cadMode: 4, no: '04', title: '空间动线', sub: 'CIRCULATION' },
   { b: 5, kind: 'solar',   no: '05', title: '日照分析', sub: `${Math.abs(SITE_GEO.lat).toFixed(2)}° ${SITE_GEO.lat >= 0 ? 'N' : 'S'} · ${SITE_GEO.cityEn}` },
-  { b: 6, kind: 'storage', no: '06', title: '收纳系统', sub: 'STORAGE' },
+  { b: 6, kind: 'storage', no: '06', title: '全屋定制', sub: 'CUSTOM CABINETRY' },
   { b: 7, kind: 'home',    no: '07', title: '归家', sub: 'HOMECOMING' },
 ];
 
@@ -238,10 +238,9 @@ for (const sp of SPACES) {
   if (sp.renders?.day) {
     const dayKey = `${sp.id}_day`;
     const im = document.createElement('img');
-    im.id = `plate_${dayKey}`; im.src = sp.renders.day; im.alt = '';
+    im.id = `plate_${dayKey}`; im.dataset.src = sp.renders.day; im.loading = 'lazy'; im.decoding = 'async'; im.alt = '';
     plateWrap.appendChild(im);
     PLATES[dayKey] = im;
-    im.decode?.().catch(() => {});
 
     const dayB = BEATS.length;
     sp.dayBeat = dayB;
@@ -257,10 +256,9 @@ for (const sp of SPACES) {
   if (sp.renders?.night) {
     const nightKey = `${sp.id}_night`;
     const im = document.createElement('img');
-    im.id = `plate_${nightKey}`; im.src = sp.renders.night; im.alt = '';
+    im.id = `plate_${nightKey}`; im.dataset.src = sp.renders.night; im.loading = 'lazy'; im.decoding = 'async'; im.alt = '';
     plateWrap.appendChild(im);
     PLATES[nightKey] = im;
-    im.decode?.().catch(() => {});
 
     const nightB = BEATS.length;
     sp.nightBeat = nightB;
@@ -394,13 +392,14 @@ function classifyStorageUnit(f) {
 
 const TALL_H = (LV0.ceil - LV0.floor) - 0.02;
 const STOR_H = { tall: TALL_H, displayCabinet: TALL_H, island: 0.92, kitchenSink: 0.86, kitchenCooktop: 0.86, vanity: 0.82, console: 0.78, low: 0.84, media: 0.44 };
-const STOR = { n: 0, len: 0, area: 0, vol: 0, zones: {}, units: [] };
+const STOR = { n: 0, len: 0, area: 0, projArea: 0, vol: 0, zones: {}, units: [] };
 for (const f of FL0.furniture || []) {
   const zk = classifyStorageUnit(f); if (!zk) continue;
-  const [t, x, z, L, Wd, a = 0] = f, H = STOR_H[t] || 0.8, vol = L * Wd * H * 1000;
-  STOR.n++; STOR.len += L; STOR.area += L * Wd; STOR.vol += vol;
-  const Z = STOR.zones[zk] || (STOR.zones[zk] = { n: 0, len: 0, vol: 0 }); Z.n++; Z.len += L; Z.vol += vol;
-  STOR.units.push({ t, x, z, L, W: Wd, a, H, zk, vol });
+  const [t, x, z, L, Wd, a = 0] = f, H = STOR_H[t] || 0.8, projArea = L * H, vol = L * Wd * H * 1000;
+  STOR.n++; STOR.len += L; STOR.area += L * Wd; STOR.projArea += projArea; STOR.vol += vol;
+  const Z = STOR.zones[zk] || (STOR.zones[zk] = { n: 0, len: 0, projArea: 0, vol: 0 });
+  Z.n++; Z.len += L; Z.projArea += projArea; Z.vol += vol;
+  STOR.units.push({ t, x, z, L, W: Wd, a, H, projArea, zk, vol });
 }
 
 // Original structural walls (from raw CAD layer or exterior slab shell fallback)
@@ -596,10 +595,14 @@ function furnBlock(f0, k) {
       break;
     }
     case 'toilet': {
-      const tk = m(0.17), u0 = -hl + tk + m(0.005);
-      o += R(-hl, -hw * 0.92, -hl + tk, hw * 0.92, 'f', m(0.02));
-      const D = ins => { const r = Math.max(0.5, hw - ins), cu = hl - ins - r; return `M${n1(u0 + ins * 0.5)},${n1(-r)} L${n1(cu)},${n1(-r)} A${n1(r)},${n1(r)} 0 0,1 ${n1(cu)},${n1(r)} L${n1(u0 + ins * 0.5)},${n1(r)} Z`; };
-      o += `<path class="f" d="${D(m(0.01))}"/><path class="f3" d="${D(m(0.07))}"/>`;
+      const tk = Math.min(m(0.17), hl * 0.54), u0 = -hl + tk + m(0.006);
+      o += R(-hl, -hw * 0.90, -hl + tk, hw * 0.90, 'f', m(0.028));
+      o += R(-hl + tk * 0.35, -m(0.045), -hl + tk * 0.68, m(0.045), 'f3', m(0.012));
+      const D = ins => {
+        const r = Math.max(0.5, hw - ins), cu = Math.max(u0 + 0.5, hl - ins - r);
+        return `M${n1(u0 + ins * 0.3)},${n1(-r)} L${n1(cu)},${n1(-r)} A${n1(r)},${n1(r)} 0 0,1 ${n1(cu)},${n1(r)} L${n1(u0 + ins * 0.3)},${n1(r)} Z`;
+      };
+      o += `<path class="f" d="${D(m(0.012))}"/><path class="f3" d="${D(m(0.068))}"/>`;
       break;
     }
     case 'shower': o += R(-hl, -hw, hl, hw, 'f') + Ln(-hl, -hw, hl, hw, 'f4') + Ln(-hl, hw, hl, -hw, 'f4') + `<circle class="f2" cx="0" cy="0" r="${n1(m(0.045))}"/>`; break;
@@ -929,15 +932,26 @@ function renderCadSvg() {
 // =====================================================================================================
 // 5. Three.js 3D White Model Scene
 // =====================================================================================================
-const PX_BUDGET = 2.8e6;
-const DPR = Q.has('dpr') ? +Q.get('dpr') : Math.max(1, Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(PX_BUDGET / Math.max(1, innerWidth * innerHeight))));
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT || RECORD || !!EXPORT_BASE });
+const UA = navigator.userAgent || '';
+const IS_IPAD = /iPad/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_PHONE = /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(UA) && !IS_IPAD;
+const IS_TABLET = IS_IPAD || (/Android/i.test(UA) && !/Mobile/i.test(UA));
+const IS_NON_PC = IS_PHONE || IS_TABLET || (navigator.maxTouchPoints > 1 && innerWidth <= 1180);
+const IS_MOBILE = IS_NON_PC || innerWidth <= 820;
+document.body.classList.toggle('is-phone', IS_PHONE);
+document.body.classList.toggle('is-ipad', IS_TABLET);
+document.body.classList.toggle('is-touch', IS_NON_PC);
+
+const PX_BUDGET = 4.6e6;
+const MAX_DPR = IS_NON_PC ? 2.5 : 2.0;
+const DPR = Q.has('dpr') ? +Q.get('dpr') : Math.max(1, Math.min(devicePixelRatio || 1, MAX_DPR, Math.sqrt(PX_BUDGET / Math.max(1, innerWidth * innerHeight))));
+const renderer = new THREE.WebGLRenderer({ antialias: IS_NON_PC, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT || RECORD || !!EXPORT_BASE });
 renderer.setPixelRatio(DPR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 let shadowDirty = 2;
 let needs = true, idleUntil = 0;
@@ -962,26 +976,34 @@ scene.background = BG_PAPER.clone();
 
 const camera = new THREE.PerspectiveCamera(6, innerWidth / innerHeight, 10, 6000);
 
-const sun = new THREE.DirectionalLight('#fffcf5', 3.0);
+const sun = new THREE.DirectionalLight('#fffcf5', IS_NON_PC ? 3.30 : 3.45);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-const sr = Math.max(24, SPAN * 1.25);
-Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 700 });
-sun.shadow.intensity = 0.85; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.038; sun.shadow.radius = 3.5; sun.shadow.blurSamples = 16;
+sun.shadow.mapSize.set(IS_MOBILE ? 2048 : 4096, IS_MOBILE ? 2048 : 4096);
+const sr = Math.max(9.5, SPAN * 0.68);
+Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 40, far: 240 });
+sun.shadow.intensity = IS_NON_PC ? 0.62 : 1.0;
+sun.shadow.bias = IS_MOBILE ? -0.00038 : -0.00012;
+sun.shadow.normalBias = IS_MOBILE ? 0.024 : 0.010;
+sun.shadow.radius = IS_MOBILE ? 1.2 : 0.5;
 sun.shadow.camera.updateProjectionMatrix();
 const SUN_TGT = new THREE.Vector3(CX, CY, CZ);
-scene.add(sun, sun.target);
+// Crisp high-contrast gallery fill on Phone/iPad (bright sunlit faces + clean medium-light grey shadows + zero black patches)
+const hemiFill = new THREE.HemisphereLight('#f7f9fc', '#c4cbd4', IS_NON_PC ? 0.86 : 0);
+const ambFill  = new THREE.AmbientLight('#ffffff', IS_NON_PC ? 0.20 : 0);
+scene.add(sun, sun.target, hemiFill, ambFill);
 let env = skyTexture();
 scene.environment = env;
 
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: DPR > 1.4 ? 2 : 4 }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: IS_MOBILE ? 2 : (DPR > 1.4 ? 2 : 4) }));
 composer.addPass(new RenderPass(scene, camera));
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-const AO_AXO = { radius: 0.9, distanceExponent: 1.3, thickness: 0.8, scale: 1.3, samples: 8, distanceFallOff: 1 };
-const AO_INT = { radius: 0.55, distanceExponent: 1.7, thickness: 0.55, scale: 1.0, samples: 10, distanceFallOff: 1 };
+const AO_AXO = { radius: 0.28, distanceExponent: 1.8, thickness: 0.36, scale: 0.72, samples: 16, distanceFallOff: 1 };
+const AO_INT = { radius: 0.35, distanceExponent: 1.8, thickness: 0.42, scale: 0.85, samples: 16, distanceFallOff: 1 };
 gtao.updateGtaoMaterial(AO_AXO);
-gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
-gtao.blendIntensity = 1;
+gtao.updatePdMaterial({ lumaPhi: 12, depthPhi: 3, normalPhi: 4, radius: 3, rings: 2, samples: 12 });
+gtao.blendIntensity = 0.68;
+if (IS_MOBILE) gtao.enabled = false; // Avoid iOS/mobile WebGL2 half-float GTAO dark shadow patches
+const renderFrame = () => { if (IS_NON_PC) renderer.render(scene, camera); else composer.render(); };
 {
   const origRender = gtao.render.bind(gtao);
   gtao.render = function (r, writeBuf, readBuf, dt, maskActive) {
@@ -1179,11 +1201,11 @@ const fmtHour = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.ro
 function applySolarState() {
   const sp = calcSolarPos(SITE_GEO.lat, SEASONS[solarSeason].decl, solarHour);
   if (beat === BT.SOLAR && night < 0.1) {
-    sun.position.copy(SUN_TGT).addScaledVector(sp.dir, 260);
+    sun.position.copy(SUN_TGT).addScaledVector(sp.dir, 120);
     sun.target.position.copy(SUN_TGT);
     const warmK = clamp01(1 - (sp.elDeg - 12) / 36);
-    sun.color.copy(C('#fffdf8')).lerp(C('#ffd8a6'), warmK * 0.65);
-    sun.intensity = mix(3.15, 2.55, warmK);
+    sun.color.copy(C('#fffdf8')).lerp(C('#ffd8a6'), warmK * 0.55);
+    sun.intensity = mix(3.55, 2.95, warmK);
     markShadows();
   }
   sunOrb.position.set(CX + sp.dir.x * SOLAR_R, sp.dir.y * SOLAR_R, CZ + sp.dir.z * SOLAR_R);
@@ -1218,15 +1240,34 @@ document.querySelectorAll('.seasons button').forEach(b => b.addEventListener('cl
 // 7. Day / Night 4-Channel Lighting
 // =====================================================================================================
 const LOOK = {
-  day:   { sunAz: 146, sunEl: 44, sun: C('#fffefc'), sunI: 3.0,  zen: C('#e6e9ee'), hor: C('#f4f6f8'), gnd: C('#d9dbdf'), envK: 0.85, exp: 0.96, edge: C('#585e67') },
+  day:   { sunAz: 146, sunEl: 44, sun: C('#fffefc'), sunI: 3.45, zen: C('#e6e9ee'), hor: C('#f4f6f8'), gnd: C('#d9dbdf'), envK: 0.58, exp: 0.98, edge: C('#585e67') },
   night: { sunAz: 132, sunEl: 42, sun: C('#88aef2'), sunI: 0.24, zen: C('#2e4570'), hor: C('#223352'), gnd: C('#19243b'), envK: 1.32, exp: 1.02, edge: C('#7f98c7') },
 };
-let night = 0, look = 0, lookT = 0, lookFrom = 0, lookStart = 0;
+let night = 0, look = 0, lookT = 0, lookFrom = 0, lookStart = 0, freeKelvin = 3500, freeNightScene = 'all';
 let beat = 0, freeMode = false, freeReturnBeat = 0, freePanMode = false, spacePanHold = false, freeDoorsOpen = false;
+let freeShowLabels = true, freeMeasureOn = false, freeMeasureStart = null, freeMeasureSnap = null;
+const freeMeasures = []; // [{ a: [x,z], b: [x,z], ortho: boolean }]
+const freeRoomLit = new Map(); // roomId -> boolean (per-room night light toggle in 白模空间)
 const curScene = SCENES[0];
 const allBakes = ORDER.map(f => floors[f].bake);
 const allGlassMats = [...ORDER.map(f => floors[f].M.glass), siteM.glass];
 const lightWellGlass = createLightWellGlass(floors, data, ORDER);
+
+function applyFreeNightPreset(sc = freeNightScene) {
+  freeNightScene = sc || 'all';
+  for (const f of ORDER) {
+    const bake = floors[f].bake;
+    for (const r of bake.rooms) {
+      const nm = r.name || '';
+      const isPublic = /客厅|起居|餐|门厅|玄关|阳台|吧台|电梯|过道|走廊/.test(nm);
+      const isBed = /卧|衣帽|书房|茶/.test(nm);
+      if (freeNightScene === 'all') freeRoomLit.set(`${f}:${r.id}`, true);
+      else if (freeNightScene === 'sleep') freeRoomLit.set(`${f}:${r.id}`, isBed);
+      else freeRoomLit.set(`${f}:${r.id}`, isPublic);
+    }
+  }
+}
+applyFreeNightPreset('all');
 
 function focusRoomNight() {
   if (night < 0.20) return;
@@ -1234,19 +1275,23 @@ function focusRoomNight() {
     const bake = floors[f].bake;
     for (const r of bake.rooms) {
       const nm = r.name || '';
-      const isHero = /客厅|起居|餐|门厅|玄关|阳台/.test(nm);
-      const isWarm = /卧|衣帽|书房|茶|厨/.test(nm);
+      const isHero = /客厅|起居|餐|门厅|玄关|阳台|吧台|厨|电梯/.test(nm);
+      const isBed = /卧|衣帽|书房|茶/.test(nm);
       if (freeMode) {
-        setRoomKelvin(bake, r.id, isHero ? 2750 : 2650);
-        setRoomChannels(bake, r.id, isHero ? 0.92 : 0.72, isHero ? 1.15 : 0.88, isHero ? 0.85 : 0.62, isHero ? 1.02 : 0.78);
+        setRoomKelvin(bake, r.id, freeKelvin);
+        const lit = freeRoomLit.has(`${f}:${r.id}`) ? freeRoomLit.get(`${f}:${r.id}`) : isHero;
+        if (lit) setRoomChannels(bake, r.id, 1.12, 1.38, 1.02, 1.24);
+        else setRoomChannels(bake, r.id, 0.04, 0.05, 0.03, 0.04);
       } else if (isHero) {
         setRoomKelvin(bake, r.id, 2750); setRoomChannels(bake, r.id, 0.95, 1.18, 0.90, 1.06);
-      } else if (isWarm) {
+      } else if (isBed) {
         setRoomKelvin(bake, r.id, 2650); setRoomChannels(bake, r.id, 0.30, 0.38, 0.24, 0.30);
       } else {
         setRoomKelvin(bake, r.id, 2800); setRoomChannels(bake, r.id, 0.14, 0.16, 0.12, 0.14);
       }
     }
+    bake.kTex.needsUpdate = true;
+    bake.cTex.needsUpdate = true;
   }
 }
 
@@ -1254,10 +1299,12 @@ function applyLook(k) {
   const a = LOOK.day, b = LOOK.night, L = (x, y) => x + (y - x) * k, CL = (x, y) => x.clone().lerp(y, k);
   if (beat !== BT.SOLAR || k > 0.1) {
     const az = D2R(L(a.sunAz, b.sunAz)), el = D2R(L(a.sunEl, b.sunEl));
-    sun.position.copy(SUN_TGT).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(260));
+    sun.position.copy(SUN_TGT).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(120));
     sun.target.position.copy(SUN_TGT);
-    sun.color.copy(CL(a.sun, b.sun)); sun.intensity = L(a.sunI, b.sunI);
+    sun.color.copy(CL(a.sun, b.sun)); sun.intensity = L(a.sunI, b.sunI) * (IS_NON_PC ? 0.96 : 1.0);
   }
+  hemiFill.intensity = IS_NON_PC ? 0.86 * (1 - k * 0.88) : 0;
+  ambFill.intensity  = IS_NON_PC ? 0.20 * (1 - k * 0.90) : 0;
   const nextEnv = paintSky(skyTexture(), { zenith: CL(a.zen, b.zen), horizon: CL(a.hor, b.hor), ground: CL(a.gnd, b.gnd), k: L(a.envK, b.envK) });
   const oldEnv = env; env = nextEnv; scene.environment = env; if (oldEnv) oldEnv.dispose();
   night = k;
@@ -1265,9 +1312,9 @@ function applyLook(k) {
   siteM.ground.color.copy(CL(C('#f8f9fa'), C('#657a9e')));
   siteM.ground.emissive.set('#18243d');
   siteM.ground.emissiveIntensity = k * 0.22;
-  edgeMat.color.copy(CL(a.edge, b.edge));
-  edgeMat.opacity = 0.40 * (1 - 0.5 * k);
-  edgeSoftMat.opacity = 0.20 * (1 - 0.5 * k);
+  edgeMat.color.copy(CL(IS_NON_PC ? C('#3c434e') : a.edge, b.edge));
+  edgeMat.opacity = (IS_NON_PC ? 0.58 : 0.40) * (1 - 0.5 * k);
+  edgeSoftMat.opacity = (IS_NON_PC ? 0.30 : 0.20) * (1 - 0.5 * k);
   renderer.toneMappingExposure = L(a.exp, b.exp);
   applyScene(curScene, allBakes, allGlassMats, night, comps.shading?.() ?? 0);
   focusRoomNight();
@@ -1502,14 +1549,19 @@ let ST_LAYOUT = { bands: [], z0: bz0, z1: bz1, x1: bx1 + 8 };
 function getSpaceHeroPose(si) {
   const A = innerWidth / Math.max(1, innerHeight), wide = A >= 1.15;
   const sp = SPACES[si] || SPACES[0];
-  if (!sp) return { T: [CX, 0.45, CZ], h: SPAN * 1.3, az: 12, el: 52, fov: 6, sx: wide ? 0.235 : 0, sy: 0.01 };
+  if (!sp) return { T: [CX, 0.45, CZ], h: SPAN * 1.3, az: 12, el: 52, fov: 6, sx: wide ? 0.235 : 0, sy: wide ? 0.01 : 0.22 };
   // Auto-compute behind-the-avatar follow azimuth so over-the-head dive NEVER flips wildly!
   const az = sp.heroPose?.az ?? (si === 0 ? lerpAz(10, sp.camAz, 0.25) : sp.camAz);
   const el = sp.heroPose?.el ?? (si === 0 ? 52 : 54);
   const T = sp.heroPose?.target || (si === 0 ? [CX, 0.45, CZ] : [mix(CX, sp.standPt[0], 0.42), 0.45, mix(CZ, sp.standPt[1], 0.42)]);
   const baseSpan = Math.max(18, SPAN * 1.05);
+  if (!wide && A < 0.85) {
+    // Portrait phone/tablet split view: zoom out slightly & lift model into upper half above #wall image waterfall
+    const h = Math.max(baseSpan * 1.32, (baseSpan * 1.18) / Math.max(0.42, A * 0.86));
+    return { T: [CX, 0.45, CZ], h, az, el, fov: 6, sx: 0, sy: 0.235 };
+  }
   const h = sp.heroPose?.h || Math.max(baseSpan * 0.9, Math.min(baseSpan * 1.65, (baseSpan * 0.96) / (0.43 * Math.max(1.0, A))));
-  return { T, h, az, el, fov: 6, sx: wide ? 0.235 : 0, sy: wide ? 0.01 : 0 };
+  return { T, h, az, el, fov: 6, sx: wide ? 0.235 : 0, sy: wide ? 0.01 : 0.14 };
 }
 
 function getSpaceInteriorPose(si) {
@@ -1537,6 +1589,12 @@ function getPose(name, si = 0) {
     const el = ST_EL, x0 = bx0 - 0.8, x1 = ST_LAYOUT.x1 + 1.2;
     const z0 = Math.min(bz0, ST_LAYOUT.z0) - 0.8, z1 = Math.max(bz1, ST_LAYOUT.z1 + 1.6);
     const Wd = x1 - x0, Dp = (z1 - z0) * Math.sin(D2R(el)) + TALL_H * Math.cos(D2R(el));
+    const isPortraitMobile = innerWidth <= 820 && A < 0.85;
+    if (isPortraitMobile) {
+      // Portrait phone: zoom out to fit full panoramic house + cabinet array in the top half above #storSpec
+      const h = Math.max(Wd * 1.24 / A, Dp * 2.15);
+      return { T: [(x0 + x1) / 2, 0.6, (z0 + z1) / 2 + 0.2], h, az: 0, el, fov: 6, sx: 0, sy: 0.23 };
+    }
     const h = Math.max(Wd * 1.14 / A, Dp * 1.36);
     return { T: [(x0 + x1) / 2, 0.6, (z0 + z1) / 2 + 0.2], h, az: 0, el, fov: 6, sx: 0, sy: -0.012 };
   }
@@ -1665,13 +1723,13 @@ ST_LAYOUT = (() => {
       for (const u of r.items) { u.tx = x + u.L / 2; u.tz = rz + u.W / 2; x += u.L + ST_GAP; }
       rz += r.d + ST_ROWGAP;
     }
-    b.n = b.g.units.length; b.len = b.g.units.reduce((s, u) => s + u.L, 0); b.vol = b.g.units.reduce((s, u) => s + u.vol, 0);
+    b.n = b.g.units.length; b.len = b.g.units.reduce((s, u) => s + u.L, 0); b.projArea = b.g.units.reduce((s, u) => s + u.projArea, 0); b.vol = b.g.units.reduce((s, u) => s + u.vol, 0);
     z = b.z1 + gapAfter(i);
   });
   return { bands, z0: bands[0].z0, z1: bands[bands.length - 1].z1, x1: Math.max(...bands.map(b => b.x1)) };
 })();
 
-const ST = { vis: 0, show: 0, showT: 0, showAt: 0, k: 0, kT: 1, autoAt: 0, hover: -1, hk: SG.map(() => 1), dirty: true, active: false };
+const ST = { vis: 0, show: 0, showT: 0, showAt: 0, k: 0, kT: 1, focus: 0, focusT: 0, autoAt: 0, hover: -1, hk: SG.map(() => 1), dirty: true, active: false };
 const stGroup = new THREE.Group(); stGroup.name = 'storage'; stGroup.visible = false; scene.add(stGroup);
 const stBoxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 {
@@ -1707,17 +1765,258 @@ for (const g of SG) g.units.forEach((u, ii) => {
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const stU = u => ease(clamp01((ST.k * (ST_FLY_T + ST_SPREAD) - u.delay) / ST_FLY_T));
 
+const ST_BUDGET_CFG = PROPOSAL.storage?.budget || {};
+const ST_CATALOG = {
+  styles: ST_BUDGET_CFG.styles || [
+    { id: 'minimal',  name: '现代极简',     add: 0 },
+    { id: 'italian',  name: '意式轻奢',     add: 0 },
+    { id: 'french',   name: '法式轻线框',   add: 0 },
+    { id: 'oriental', name: '东方雅韵细框', add: 0 },
+    { id: 'wabi',     name: '侘寂微水泥',   add: 0 },
+  ],
+  boards: ST_BUDGET_CFG.boards || [
+    { id: 'multilayer', name: 'ENF实木多层',  add: 0,   img: 'assets/cabinet_samples/board_multilayer.jpg', desc: '11层纵横交错实木单板热压，防潮抗变形力强，ENF级母婴环保基材。' },
+    { id: 'osb',        name: '进口欧松板',   add: 180, img: 'assets/cabinet_samples/board_osb.jpg',        desc: '定向结构大刨花MDI无醛胶热压，握钉力与门板抗弯性优异，适合一门到顶。' },
+    { id: 'egger',      name: '进口爱格板',   add: 280, img: 'assets/cabinet_samples/board_egger.jpg',      desc: '奥地利原装进口EGGER饰面精板，同步对花真实木纹触感，耐刮耐磨不易黄变。' },
+    { id: 'veneer',     name: '天然木皮饰面', add: 460, img: 'assets/cabinet_samples/board_veneer.jpg',     desc: '精选北美黑胡桃/白橡天然实木皮贴面，自然山纹与哑光开放漆质感高级。' },
+  ],
+  doorStyles: ST_BUDGET_CFG.doorStyles || [
+    { id: 'flat',   name: '极简平板无拉手', add: 0,   img: 'assets/cabinet_samples/door_flat.jpg',   desc: '45°斜切隐形免拉手或反弹器设计，立面纯净利落，契合现代极简大平层。' },
+    { id: 'tall',   name: '一门到顶免拉手', add: 120, img: 'assets/cabinet_samples/door_tall.jpg',   desc: '2.6m+通顶整板内置拉直器，取消上下分段缝隙，视觉拉伸层高。' },
+    { id: 'frame',  name: '法式窄边线框',   add: 220, img: 'assets/cabinet_samples/door_frame.jpg',  desc: '18–25mm极窄CNC铣型法式线框，克制优雅，兼顾复古仪式感与现代轻盈度。' },
+    { id: 'fluted', name: '格栅木饰面造型', add: 260, img: 'assets/cabinet_samples/door_fluted.jpg', desc: '立体竖向凹凸实木格栅节奏感强，适合玄关端景、电视背景与岛台立面点睛。' },
+  ],
+  stones: ST_BUDGET_CFG.stones || [
+    {
+      id: 'quartz', name: '石英石', add: 0, img: 'assets/cabinet_samples/stone_quartz.jpg',
+      desc: '标准规格：人造石英石台面大板（厚 15–20 mm）· 致密无孔耐磨防渗，基准价已含，适合厨房与常规台面。',
+      series: [
+        { name: '暖白细晶', img: 'assets/cabinet_samples/stone_quartz.jpg' },
+        { name: '浅灰云纹', img: 'assets/cabinet_samples/stone_quartz_grey.jpg' },
+        { name: '奶咖微粒', img: 'assets/cabinet_samples/stone_quartz_cream.jpg' },
+      ],
+    },
+    {
+      id: 'matte', name: '6mm哑光纯色岩板', add: 120, img: 'assets/cabinet_samples/stone_matte.jpg',
+      desc: '标准规格：1200 × 2400 × 6 mm · 莫氏6级哑光纯色微肌理岩板，耐高温零渗透，适合餐边台面与厨房背板。',
+      series: [
+        { name: '暖砂浅米', img: 'assets/cabinet_samples/stone_matte.jpg' },
+        { name: '雾面浅灰', img: 'assets/cabinet_samples/stone_matte_grey.jpg' },
+        { name: '深炭哑光', img: 'assets/cabinet_samples/stone_matte_dark.jpg' },
+      ],
+    },
+    {
+      id: 'lamina', name: '德利丰/拉米娜岩板', add: 240, img: 'assets/cabinet_samples/stone_lamina.jpg',
+      desc: '标准规格：1200 × 2700 × 12 mm · 进口通体哑光连纹岩板，温润自然脉络，适合岛台与墙柜收口。',
+      series: [
+        { name: '鱼肚灰连纹', img: 'assets/cabinet_samples/stone_lamina.jpg' },
+        { name: '罗马洞石米黄', img: 'assets/cabinet_samples/stone_lamina_travertine.jpg' },
+        { name: '劳伦特黑金', img: 'assets/cabinet_samples/stone_lamina_dark.jpg' },
+      ],
+    },
+    {
+      id: 'marble', name: '天然大理石', add: 380, img: 'assets/cabinet_samples/stone_marble.jpg',
+      desc: '标准规格：天然大理石大板（厚 18–20 mm）· 天然石材矿脉肌理，温润高级，适合餐岛台面、壁炉台与端景立面。',
+      series: [
+        { name: '潘多拉白金', img: 'assets/cabinet_samples/stone_marble.jpg' },
+        { name: '意大利鱼肚白', img: 'assets/cabinet_samples/stone_marble_white.jpg' },
+        { name: '亚马逊墨绿', img: 'assets/cabinet_samples/stone_marble_green.jpg' },
+      ],
+    },
+  ],
+  colors: ST_BUDGET_CFG.colors || [
+    { id: 'klein',    name: '克莱因蓝', hex: '#002FA7', img: 'assets/cabinet_samples/door_flat.jpg',       desc: '空间收纳分析主题色，便于清晰区分全屋各功能区收纳体量。' },
+    { id: 'cream',    name: '奶白哑光', hex: '#ebe6de', img: 'assets/cabinet_samples/finish_cream.jpg',    desc: '低饱和柔光奶白肤感饰面，提亮空间通透度，百搭全屋艺术漆墙面。' },
+    { id: 'sand',     name: '暖砂浅灰', hex: '#cfc8bc', img: 'assets/cabinet_samples/finish_sand.jpg',     desc: '建筑微水泥暖砂灰调，沉静克制，与浅暖灰柔光大砖浑然一体。' },
+    { id: 'walnut',   name: '温润胡桃', hex: '#7c5c43', img: 'assets/cabinet_samples/finish_walnut.jpg',   desc: '中深色温润胡桃木纹，压住空间视觉重心，营造温暖画廊氛围。' },
+    { id: 'charcoal', name: '烟熏深炭', hex: '#47423e', img: 'assets/cabinet_samples/finish_charcoal.jpg', desc: '深邃烟熏炭黑木纹，搭配金属层板与暖光灯带呈现意式高定层次。' },
+    { id: 'oak',      name: '浅白橡木', hex: '#cbb696', img: 'assets/cabinet_samples/finish_oak.jpg',      desc: '自然清透浅白橡木纹，轻盈松弛，适合大面积卧室衣柜与儿童房。' },
+    { id: 'sage',     name: '松烟灰绿', hex: '#6c786a', img: 'assets/cabinet_samples/finish_sage.jpg',     desc: '低饱和东方松烟灰绿，克制雅致，作为玄关或餐厨局部跳色点睛。' },
+  ],
+  paints: ST_BUDGET_CFG.paints || [
+    { id: 'none',     name: '免漆本色',     hex: '',        add: 0, img: '',                                          desc: '保留板材原厂饰面纹理，不额外做混油烤漆涂装。' },
+    { id: 'cashmere', name: '羊绒暖白漆',   hex: '#f2ede4', add: 0, img: 'assets/cabinet_samples/finish_cream.jpg',   desc: '5°极哑肤感混油烤漆，温润如羊绒触感，抗指纹易清洁。' },
+    { id: 'cocoa',    name: '可可蛋奶漆',   hex: '#d8cec0', add: 0, img: 'assets/cabinet_samples/finish_sand.jpg',    desc: '柔暖可可蛋奶色混油漆，在2700K暖光下呈现丝绒般温润质感。' },
+    { id: 'mist',     name: '莫兰迪雾灰漆', hex: '#b8b5ae', add: 0, img: 'assets/cabinet_samples/stone_matte.jpg',    desc: '高级低饱和莫兰迪雾灰烤漆，细腻哑光面，适合极简公区护墙与高柜。' },
+    { id: 'olive',    name: '橄榄灰绿漆',   hex: '#6d7a66', add: 0, img: 'assets/cabinet_samples/finish_sage.jpg',    desc: '定制调色橄榄灰绿哑光漆，呼应玄关与餐厨自然绿意点睛。' },
+    { id: 'obsidian', name: '深炭哑光漆',   hex: '#393b3f', add: 0, img: 'assets/cabinet_samples/finish_charcoal.jpg',desc: '深炭黑哑光烤漆，沉稳高级，适合吧台地柜与开放展示格对比。' },
+  ],
+  hardware: ST_BUDGET_CFG.hardware || [
+    { id: 'domestic', name: '国产高端',      add: 0 },
+    { id: 'hettich',  name: '德国海蒂诗',    add: 140 },
+    { id: 'blum',     name: '奥地利百隆',    add: 220 },
+    { id: 'blum_led', name: '百隆+感应灯带', add: 320 },
+  ],
+};
+const ST_SPEC = {
+  basePrice:   Number(ST_BUDGET_CFG.basePricePerSqm) || 1280,
+  styleId:     ST_BUDGET_CFG.defaultStyle || ST_CATALOG.styles[0].id,
+  boardId:     ST_BUDGET_CFG.defaultBoard || ST_CATALOG.boards[0].id,
+  doorStyleId: ST_BUDGET_CFG.defaultDoorStyle || ST_CATALOG.doorStyles[0].id,
+  stoneId:     ST_BUDGET_CFG.defaultStone || ST_CATALOG.stones[0].id,
+  colorId:     ST_BUDGET_CFG.defaultColor || ST_CATALOG.colors[0].id,
+  paintId:     ST_BUDGET_CFG.defaultPaint || ST_CATALOG.paints[0].id,
+  hwId:        ST_BUDGET_CFG.defaultHardware || ST_CATALOG.hardware[0].id,
+};
+const stPicked = () => ({
+  style:     ST_CATALOG.styles.find(x => x.id === ST_SPEC.styleId) || ST_CATALOG.styles[0],
+  board:     ST_CATALOG.boards.find(x => x.id === ST_SPEC.boardId) || ST_CATALOG.boards[0],
+  doorStyle: ST_CATALOG.doorStyles.find(x => x.id === ST_SPEC.doorStyleId) || ST_CATALOG.doorStyles[0],
+  stone:     ST_CATALOG.stones.find(x => x.id === ST_SPEC.stoneId) || ST_CATALOG.stones[0],
+  color:     ST_CATALOG.colors.find(x => x.id === ST_SPEC.colorId) || ST_CATALOG.colors[0],
+  paint:     ST_CATALOG.paints.find(x => x.id === ST_SPEC.paintId) || ST_CATALOG.paints[0],
+  hw:        ST_CATALOG.hardware.find(x => x.id === ST_SPEC.hwId) || ST_CATALOG.hardware[0],
+});
+const stUnitPrice = () => {
+  const p = stPicked();
+  return Math.max(0, (Number(ST_SPEC.basePrice) || 0) + (p.style?.add || 0) + (p.board?.add || 0) + (p.doorStyle?.add || 0) + (p.stone?.add || 0) + (p.paint?.add || 0) + (p.hw?.add || 0));
+};
+const fmtYuan = v => Math.round(v).toLocaleString('zh-CN');
+const fmtWan = v => v >= 10000 ? `¥${(v / 10000).toFixed(2)}万` : `¥${fmtYuan(v)}`;
+const stActiveHex = () => {
+  const p = stPicked();
+  if (p.paint && p.paint.hex) return p.paint.hex;
+  return p.color ? p.color.hex : '#002FA7';
+};
+const stActiveTint = () => C(stActiveHex());
+const DEFAULT_FURN_COL = base.furn.color.clone();
+function syncCabinetModelColor() {
+  const p = stPicked();
+  const hasPaint = !!(p.paint && p.paint.hex);
+  const isCustom = hasPaint || ST_SPEC.colorId !== 'klein';
+  const targetHex = stActiveHex();
+  const rough = hasPaint ? 0.42 : (ST_SPEC.colorId === 'klein' ? 0.58 : 0.66);
+  for (const m of stMats) m.roughness = rough;
+  // Sync finish color onto the 3D floor model's cabinet/furniture material when a real finish is selected
+  for (const f of ORDER) {
+    const Mf = floors[f]?.M;
+    if (!Mf?.furn) continue;
+    if (isCustom) {
+      Mf.furn.color.copy(DEFAULT_FURN_COL).lerp(C(targetHex), 0.72);
+      Mf.furn.roughness = rough;
+    } else {
+      Mf.furn.color.copy(DEFAULT_FURN_COL);
+      Mf.furn.roughness = base.furn.roughness;
+    }
+    Mf.furn.needsUpdate = true;
+  }
+  ST.dirty = true; placeStorage(); needs = true;
+}
+
+const stFocusShift = () => (ST.stoneMode || document.body.classList.contains('pc-dock-preview')) ? 0 : -ST.focus * Math.max(8, ST_X0 - bx0 + 0.6);
+function applyStorFocusSlide() {
+  const fk = ST.focus;
+  const houseShift = -fk * (SPAN * 1.45);
+  const flObj = floors[f0Key];
+  if (flObj) {
+    flObj.group.position.x = houseShift;
+    flObj.cap.position.x = houseShift;
+    if (flObj.ceiling) flObj.ceiling.position.x = houseShift;
+    const vis = ST.stoneMode ? true : (fk < 0.92);
+    if (beat === BT.STOR) {
+      if (ST.stoneMode) { flObj.group.position.x = 0; flObj.cap.position.x = 0; if (flObj.ceiling) flObj.ceiling.position.x = 0; }
+      flObj.group.visible = vis; flObj.cap.visible = vis;
+    }
+  }
+  for (const sg of [site.closed, site.common, site.veg]) if (sg) sg.position.x = ST.stoneMode ? 0 : houseShift;
+}
+
+// Auto-collect countertop / stone-applicable zones on the 3D white model (厨房/吧台/餐边酒柜/洗手台/水池位)
+// Directly syncs real selected stone slab color & texture onto the 3D countertops (no wireframe/glow clutter)
+const STONE_ZONES = [];
+const stoneZoneGroup = new THREE.Group();
+stoneZoneGroup.visible = false;
+scene.add(stoneZoneGroup);
+const stoneTexLoader = new THREE.TextureLoader();
+const stoneTexCache = new Map();
+const stoneCounterMat = new THREE.MeshStandardMaterial({ color: '#e6e1d8', roughness: 0.42, metalness: 0.04 });
+const STONE_HEX_MAP = {
+  'stone_quartz.jpg': '#edeae4',
+  'stone_quartz_cream.jpg': '#e4dccf',
+  'stone_quartz_grey.jpg': '#b7b9bc',
+  'stone_matte.jpg': '#d5cec2',
+  'stone_matte_grey.jpg': '#a9aba9',
+  'stone_lamina_dark.jpg': '#2f3033',
+  'stone_lamina.jpg': '#dddad4',
+  'stone_lamina_travertine.jpg': '#d9ccb7',
+  'stone_marble.jpg': '#e5dfd4',
+  'stone_marble_white.jpg': '#eef0f2',
+  'stone_marble_green.jpg': '#3d5a4c',
+};
+function syncStoneCountertopMaterial(imgUrl) {
+  if (!imgUrl) return;
+  stoneZoneGroup.visible = true;
+  const fn = imgUrl.split('/').pop();
+  const hex = STONE_HEX_MAP[fn] || '#d8d3c9';
+  if (stoneTexCache.has(imgUrl)) {
+    stoneCounterMat.map = stoneTexCache.get(imgUrl);
+    stoneCounterMat.color.set('#ffffff');
+    stoneCounterMat.needsUpdate = true;
+    needs = true;
+    return;
+  }
+  stoneCounterMat.map = null;
+  stoneCounterMat.color.set(hex);
+  stoneCounterMat.needsUpdate = true;
+  needs = true;
+  stoneTexLoader.load(imgUrl, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1);
+    stoneTexCache.set(imgUrl, tex);
+    stoneCounterMat.map = tex;
+    stoneCounterMat.color.set('#ffffff');
+    stoneCounterMat.needsUpdate = true;
+    needs = true;
+  });
+}
+{
+  const nearRoomName = (x, z) => {
+    let best = '', bd = Infinity;
+    for (const lb of FLOOR_LABELS) {
+      if (!lb.p) continue;
+      const d = Math.hypot(lb.p[0] - x, lb.p[1] - z);
+      if (d < bd) { bd = d; best = lb.n || ''; }
+    }
+    return best;
+  };
+  for (const f of (FL0.furniture || [])) {
+    if (!Array.isArray(f) || f.length < 6) continue;
+    const [kind, cx, cz, L, W, rot = 0] = f;
+    const rn = nearRoomName(cx, cz);
+    const isStoneTarget =
+      kind === 'vanity' || kind === 'low' || kind === 'kitchenCounter' || kind === 'island' || kind === 'bar' || kind === 'sink' ||
+      (kind === 'console' && Math.max(L, W) >= 1.2 && /餐|吧|玄|客|酒/.test(rn));
+    if (!isStoneTarget) continue;
+    const yTop = LV0.floor + (kind === 'vanity' ? 0.85 : 0.90);
+    const gSlab = new THREE.BoxGeometry(Math.max(0.2, L + 0.02), 0.042, Math.max(0.2, W + 0.02));
+    const mSlab = new THREE.Mesh(gSlab, stoneCounterMat);
+    mSlab.position.set(cx, yTop, cz);
+    mSlab.rotation.y = rot;
+    mSlab.receiveShadow = true;
+    mSlab.castShadow = false;
+    stoneZoneGroup.add(mSlab);
+    STONE_ZONES.push({ x: cx, z: cz, y: yTop });
+  }
+}
+
 function placeStorage() {
+  const tint = stActiveTint();
+  const p = stPicked();
+  const isCustomColor = !!(p.paint && p.paint.hex) || ST_SPEC.colorId !== 'klein';
+  const shiftX = stFocusShift();
+  applyStorFocusSlide();
   for (const g of SG) {
     const showK = sm(clamp01(ST.show * 1.5 - g.gi * 0.16));
-    stMats[g.gi].color.copy(ST_WHITE).lerp(KLEIN, showK).lerp(ST_PALE, (1 - ST.hk[g.gi]) * 0.82);
+    stMats[g.gi].color.copy(ST_WHITE).lerp(tint, showK).lerp(isCustomColor ? ST_WHITE : ST_PALE, (1 - ST.hk[g.gi]) * 0.78);
     const tr = ST.vis < 0.999;
     if (stMats[g.gi].transparent !== tr) { stMats[g.gi].transparent = tr; stMats[g.gi].needsUpdate = true; }
     stMats[g.gi].opacity = ST.vis;
-    stEdgeMats[g.gi].opacity = 0.62 * ST.vis * showK * (0.35 + 0.65 * ST.hk[g.gi]);
+    stEdgeMats[g.gi].color.set(isCustomColor ? '#5a606c' : '#a9bbef');
+    stEdgeMats[g.gi].opacity = (isCustomColor ? 0.36 : 0.62) * ST.vis * showK * (0.35 + 0.65 * ST.hk[g.gi]);
     for (const u of g.units) {
       const e = stU(u), lift = Math.sin(Math.PI * e) * u.arc;
-      const x = mix(u.x, u.tx, e), z = mix(u.z, u.tz, e), y = mix(FLOOR_Y, GROUND_Y, e);
+      const x = mix(u.x, u.tx + shiftX, e), z = mix(u.z, u.tz, e), y = mix(FLOOR_Y, GROUND_Y, e);
       u.mesh.position.set(x, y + lift, z);
       u.mesh.rotation.set(0, mix(u.ra, u.rb, e) + u.spin * Math.sin(Math.PI * e), 0);
       u.sh.position.set(x, y + 0.004, z);
@@ -1727,18 +2026,101 @@ function placeStorage() {
   }
   ST.dirty = false;
 }
+function closeStorPreview(instant = false) {
+  ST.focusT = 0;
+  ST.stoneMode = false;
+  $('#storPreview')?.classList.remove('on');
+  if (instant) {
+    ST.focus = 0;
+    const flObj = floors[f0Key];
+    if (flObj) { flObj.group.position.x = 0; flObj.cap.position.x = 0; if (flObj.ceiling) flObj.ceiling.position.x = 0; flObj.group.visible = true; flObj.cap.visible = true; }
+    for (const sg of [site.closed, site.common, site.veg]) if (sg) sg.position.x = 0;
+    ST.dirty = true; placeStorage();
+  }
+  needs = true;
+}
+let prevSeriesList = [], prevSeriesIdx = 0, prevSeriesItem = null;
+function setActivePreviewSeries(idx) {
+  if (!prevSeriesList.length) return;
+  prevSeriesIdx = ((idx % prevSeriesList.length) + prevSeriesList.length) % prevSeriesList.length;
+  const s = prevSeriesList[prevSeriesIdx] || prevSeriesList[0];
+  const imgEl = $('#spPrevImg');
+  if (imgEl) {
+    imgEl.style.opacity = '0.35';
+    imgEl.src = s.img;
+    requestAnimationFrame(() => { imgEl.style.opacity = '1'; });
+  }
+  // Sync real stone slab texture & color directly onto all 3D countertop surfaces (no wireframe)
+  syncStoneCountertopMaterial(s.img);
+  if ($('#spPrevTitle') && prevSeriesItem) {
+    $('#spPrevTitle').textContent = prevSeriesList.length > 1 ? `${prevSeriesItem.name} · ${s.name}` : prevSeriesItem.name;
+  }
+  if ($('#spPrevIdx')) {
+    $('#spPrevIdx').style.display = prevSeriesList.length > 1 ? '' : 'none';
+    $('#spPrevIdx').textContent = `${prevSeriesIdx + 1} / ${prevSeriesList.length} · 左右滑动`;
+  }
+  if ($('#spPrevLeft')) $('#spPrevLeft').style.display = prevSeriesList.length > 1 ? '' : 'none';
+  if ($('#spPrevRight')) $('#spPrevRight').style.display = prevSeriesList.length > 1 ? '' : 'none';
+  document.querySelectorAll('#spPrevThumbs .pv-th').forEach((b, i) => b.classList.toggle('on', i === prevSeriesIdx));
+}
+function openStorPreview(catLabel, item) {
+  if (!item || !item.img) { closeStorPreview(false); return; }
+  ST.autoAt = 0; ST.stoneMode = true; ST.show = ST.showT = 1; syncStorButtons();
+  ST.focusT = 1;
+  prevSeriesItem = item;
+  prevSeriesList = (item.series && item.series.length) ? item.series : [{ name: item.name, img: item.img }];
+  $('#spPrevCat').textContent = `${catLabel} · 同步模型台面颜色`;
+  $('#spPrevDesc').textContent = item.desc || '';
+  $('#spPrevPrice').textContent = item.add ? `+${item.add} 元/m²` : '基准含';
+  const sw = $('#spPrevSwatch');
+  if (sw) {
+    if (item.hex) { sw.style.display = 'inline-flex'; $('#spPrevDot').style.background = item.hex; $('#spPrevHex').textContent = `${item.name} · ${item.hex}`; }
+    else sw.style.display = 'none';
+  }
+  const thWrap = $('#spPrevThumbs');
+  if (thWrap) {
+    thWrap.innerHTML = prevSeriesList.length > 1
+      ? prevSeriesList.map((s, i) => `<button type="button" class="pv-th${i === 0 ? ' on' : ''}" data-i="${i}"><img src="${s.img}" alt="${s.name}"/><span>${s.name}</span></button>`).join('')
+      : '';
+    thWrap.querySelectorAll('.pv-th').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation(); setActivePreviewSeries(Number(btn.dataset.i));
+    }));
+  }
+  setActivePreviewSeries(0);
+  $('#storPreview')?.classList.add('on');
+  if (document.body.classList.contains('pc-dock-preview')) {
+    setTimeout(() => $('#storPreview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 40);
+  }
+  ST.dirty = true; placeStorage();
+  needs = true;
+}
 function storageEnter(instant, fly = 1) {
   if (!SG.length) return;
   ST.active = true; stGroup.visible = true;
+  closeStorPreview(true);
   if (instant) { ST.vis = 1; ST.show = ST.showT = 1; ST.k = ST.kT = fly; ST.autoAt = 0; }
   else { ST.vis = 0; ST.show = 0; ST.showT = 0; ST.k = 0; ST.kT = 0; ST.showAt = performance.now() + 900; ST.autoAt = performance.now() + 2500; }
   syncStorButtons(); ST.dirty = true; placeStorage();
+  if (!freeMode) {
+    const p = getPose('storage');
+    orbit.target.set(p.T[0], p.T[1], p.T[2]);
+    orbit.minDistance = 45;
+    orbit.maxDistance = 2400;
+    orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    orbit.enabled = true;
+  }
 }
 function storageLeave(instant) {
   ST.active = false; ST.autoAt = 0; setStorHover(-1);
+  closeStorPreview(true);
+  if (!freeMode) {
+    orbit.enabled = false;
+    orbit.minDistance = 2.5;
+    orbit.maxDistance = Math.max(60, SPAN * 3.2);
+  }
   if (instant) { ST.vis = 0; stGroup.visible = false; }
 }
-function setStorFly(on) { ST.autoAt = 0; ST.kT = on ? 1 : 0; ST.show = ST.showT = 1; syncStorButtons(); needs = true; }
+function setStorFly(on) { ST.autoAt = 0; if (!on) closeStorPreview(false); ST.kT = on ? 1 : 0; ST.show = ST.showT = 1; syncStorButtons(); needs = true; }
 function syncStorButtons() { $('#btnInPlace')?.classList.toggle('on', ST.kT < 0.5); $('#btnArray')?.classList.toggle('on', ST.kT >= 0.5); }
 function setStorHover(gi) { if (ST.hover !== gi) { ST.hover = gi; needs = true; } }
 
@@ -1755,6 +2137,11 @@ function stepStorage(dt) {
     ST.k = dir > 0 ? Math.min(ST.kT, ST.k + dt * sp / (ST_FLY_T + ST_SPREAD)) : Math.max(ST.kT, ST.k - dt * sp / (ST_FLY_T + ST_SPREAD));
     moving = true;
   }
+  if (Math.abs(ST.focus - ST.focusT) > 1e-3) {
+    ST.focus = damp(ST.focus, ST.focusT, 0.16, dt);
+    if (Math.abs(ST.focus - ST.focusT) <= 1e-3) ST.focus = ST.focusT;
+    moving = true;
+  }
   for (let i = 0; i < SG.length; i++) {
     const t = ST.hover < 0 || ST.hover === i ? 1 : 0.2;
     if (Math.abs(ST.hk[i] - t) > 0.002) { ST.hk[i] = damp(ST.hk[i], t, 0.16, dt); moving = true; } else ST.hk[i] = t;
@@ -1766,7 +2153,7 @@ function stepStorage(dt) {
 const stRay = new THREE.Raycaster(), stNdc = new THREE.Vector2(), stPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -GROUND_Y), stHit = new THREE.Vector3();
 addEventListener('pointermove', e => {
   if (beat !== BT.STOR || ST.vis < 0.9 || ST.show < 0.9) return;
-  if (e.target.closest?.('#stor, #dots')) { setStorHover(-1); return; }
+  if (e.target.closest?.('#stor, #storSpec, #navDock, #coverCue, #dots')) { setStorHover(-1); return; }
   stNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   stRay.setFromCamera(stNdc, camera);
   const hit = stRay.intersectObjects(stMeshes, false)[0];
@@ -1786,10 +2173,10 @@ function proj(x, y, z) {
 }
 
 function storageOverlay() {
-  const KL = '#002FA7', arr = sm(clamp01((ST.k - 0.72) / 0.28)) * ST.vis;
+  const KL = '#002FA7', arr = sm(clamp01((ST.k - 0.72) / 0.28)) * ST.vis, shiftX = stFocusShift();
   const pt = (x, y, z) => { const p = proj(x, y, z); return p ? `${p[0].toFixed(1)},${p[1].toFixed(1)}` : null; };
   let o = '';
-  if (ST.hover >= 0 && SG[ST.hover]) {
+  if (ST.hover >= 0 && SG[ST.hover] && ST.focus < 0.25) {
     const g = SG[ST.hover], out = clamp01((ST.k - 0.25) / 0.4);
     let cx = 0, cz = 0;
     for (const u of g.units) {
@@ -1810,16 +2197,16 @@ function storageOverlay() {
   if (arr < 0.01) return o;
   for (const b of ST_LAYOUT.bands) {
     const gi = b.g.gi, on = ST.hover < 0 || ST.hover === gi, pad = 0.32;
-    const cs = [[b.x0 - pad, b.z0 - pad], [b.x1 + pad, b.z0 - pad], [b.x1 + pad, b.z1 + pad], [b.x0 - pad, b.z1 + pad]].map(([x, z]) => pt(x, GROUND_Y, z));
+    const cs = [[b.x0 + shiftX - pad, b.z0 - pad], [b.x1 + shiftX + pad, b.z0 - pad], [b.x1 + shiftX + pad, b.z1 + pad], [b.x0 + shiftX - pad, b.z1 + pad]].map(([x, z]) => pt(x, GROUND_Y, z));
     if (!cs.every(Boolean)) continue;
     const op = arr * (on ? 1 : 0.28);
     o += `<polygon points="${cs.join(' ')}" fill="none" stroke="${KL}" stroke-width="${ST.hover === gi ? 1.4 : 0.75}" opacity="${(0.8 * op).toFixed(2)}"/>`;
-    const lp = proj(b.x0 - pad, GROUND_Y, b.z1 + pad);
+    const lp = proj(b.x0 + shiftX - pad, GROUND_Y, b.z1 + pad);
     if (!lp) continue;
     const x = lp[0], y = lp[1] + 17;
     o += `<g opacity="${op.toFixed(2)}">`;
     o += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${KL}" font-size="11.5" font-weight="600" letter-spacing="0.4">${b.g.name}<tspan dx="6" font-size="8.5" font-weight="400" letter-spacing="0.4" font-family="'SF Mono',ui-monospace,Menlo,monospace" fill="rgba(0,47,167,.62)">${b.g.en || ''}</tspan></text>`;
-    o += `<text x="${x.toFixed(1)}" y="${(y + 14).toFixed(1)}" fill="rgba(28,32,38,.66)" font-size="9.5" letter-spacing="0.2" font-family="'SF Mono',ui-monospace,Menlo,monospace">${b.n}件 · ${f1(b.len)} m · ${fmtL(b.vol)} L</text>`;
+    o += `<text x="${x.toFixed(1)}" y="${(y + 14).toFixed(1)}" fill="rgba(28,32,38,.66)" font-size="9.5" letter-spacing="0.2" font-family="'SF Mono',ui-monospace,Menlo,monospace">${b.n}件 · ${f1(b.len)} m · 投影 ${f1(b.projArea)} m² · ${fmtWan(b.projArea * stUnitPrice())}</text>`;
     o += `</g>`;
   }
   return o;
@@ -1961,7 +2348,7 @@ const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enabled = false; orbit.enableDamping = true; orbit.dampingFactor = 0.08;
 orbit.screenSpacePanning = true; orbit.minDistance = 2.5; orbit.maxDistance = Math.max(60, SPAN * 3.2);
 orbit.maxPolarAngle = Math.PI * 0.488;
-orbit.addEventListener('change', () => { if (freeMode) needs = true; });
+orbit.addEventListener('change', () => { if (freeMode || beat === BT.STOR) { needs = true; if (beat === BT.STOR) renderHairlines(); } });
 let freeTour = { on: false, t: 0, phase: -1 };
 let freeAnim = { on: false, t: 0, dur: 0.65, p0: new THREE.Vector3(), p1: new THREE.Vector3(), t0: new THREE.Vector3(), t1: new THREE.Vector3() };
 orbit.addEventListener('start', () => {
@@ -1979,7 +2366,9 @@ function applyOrbitMouseMode() {
 const setPanMode = pan => { freePanMode = !!pan; applyOrbitMouseMode(); };
 function setAllDoors(open, instant = false) {
   freeDoorsOpen = !!open; comps.setDoors(freeDoorsOpen ? 1 : 0, instant);
-  $('#freeDoors')?.classList.toggle('on', freeDoorsOpen); needs = true;
+  const btn = $('#freeDoors');
+  if (btn) { btn.classList.toggle('on', freeDoorsOpen); btn.textContent = freeDoorsOpen ? '门 · 开' : '门 · 关'; }
+  needs = true;
 }
 
 // Build continuous collision-free First-Person Tour path (configured or auto-stitched from Entry + Spaces)
@@ -2072,9 +2461,439 @@ function stepFreeTour(dt, snap = false) {
 const compRay = new THREE.Raycaster(), compNdc = new THREE.Vector2();
 let downPt = null;
 renderer.domElement.addEventListener('pointerdown', e => { if (freeMode && e.button === 0) downPt = [e.clientX, e.clientY]; });
+const freeOvEl = $('#freeOverlay');
+const freeNeedleEl = $('#freeNeedle');
+const measTipEl = $('#measTip'), measUndoEl = $('#measUndo'), measClearEl = $('#measClear');
+const measurePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(LV0.floor + 0.02));
+const measureHit = new THREE.Vector3();
+
+// Pre-collect 3D CAD snap geometry (walls, low walls, furniture, cabinets at floor & top heights) + 2D edges for axis-locked edge snapping
+const SNAP_Y_FLOOR = LV0.floor + 0.02;
+const SNAP_Y_WALL  = LV0.floor + (LV0.H || 2.70);
+const SNAP_VERTS_3D = [], SNAP_EDGES_3D = [], SNAP_EDGES_2D = [];
+{
+  const addV3 = (x, y, z) => {
+    for (const v of SNAP_VERTS_3D) if (Math.abs(v[1] - y) < 0.05 && Math.hypot(v[0] - x, v[2] - z) < 0.04) return;
+    SNAP_VERTS_3D.push([x, y, z]);
+  };
+  const addS2 = (ax, az, bx, bz) => {
+    if (Math.hypot(bx - ax, bz - az) < 0.05) return;
+    SNAP_EDGES_2D.push([ax, az, bx, bz]);
+  };
+  const addS3 = (ax, az, bx, bz, y, track2d = false) => {
+    if (Math.hypot(bx - ax, bz - az) < 0.05) return;
+    SNAP_EDGES_3D.push([ax, y, az, bx, y, bz]);
+    addV3(ax, y, az); addV3(bx, y, bz);
+    if (track2d) addS2(ax, az, bx, bz);
+  };
+  for (const w of (FL0.walls || [])) {
+    if (!Array.isArray(w) || w.length < 4) continue;
+    const [x1, z1, x2, z2, th = 0.2] = w;
+    const L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) continue;
+    const nx = -(z2 - z1) / L * (th / 2), nz = (x2 - x1) / L * (th / 2);
+    addS3(x1 + nx, z1 + nz, x2 + nx, z2 + nz, SNAP_Y_FLOOR, true);
+    addS3(x1 - nx, z1 - nz, x2 - nx, z2 - nz, SNAP_Y_FLOOR, true);
+    addS3(x1 + nx, z1 + nz, x1 - nx, z1 - nz, SNAP_Y_FLOOR, true);
+    addS3(x2 + nx, z2 + nz, x2 - nx, z2 - nz, SNAP_Y_FLOOR, true);
+    addS3(x1 + nx, z1 + nz, x2 + nx, z2 + nz, SNAP_Y_WALL, false);
+    addS3(x1 - nx, z1 - nz, x2 - nx, z2 - nz, SNAP_Y_WALL, false);
+    addS3(x1 + nx, z1 + nz, x1 - nx, z1 - nz, SNAP_Y_WALL, false);
+    addS3(x2 + nx, z2 + nz, x2 - nx, z2 - nz, SNAP_Y_WALL, false);
+  }
+  for (const w of (FL0.low || [])) {
+    if (!Array.isArray(w) || w.length < 4) continue;
+    const [x1, z1, x2, z2, th = 0.16, lh = 1.05] = w;
+    const L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) continue;
+    const nx = -(z2 - z1) / L * (th / 2), nz = (x2 - x1) / L * (th / 2);
+    addS3(x1 + nx, z1 + nz, x2 + nx, z2 + nz, SNAP_Y_FLOOR, true);
+    addS3(x1 - nx, z1 - nz, x2 - nx, z2 - nz, SNAP_Y_FLOOR, true);
+    addS3(x1 + nx, z1 + nz, x2 + nx, z2 + nz, LV0.floor + lh, false);
+    addS3(x1 - nx, z1 - nz, x2 - nx, z2 - nz, LV0.floor + lh, false);
+  }
+  for (const o of [...(FL0.doors || []), ...(FL0.windows || [])]) {
+    if (!Array.isArray(o) || o.length < 4) continue;
+    addS3(o[0], o[1], o[2], o[3], SNAP_Y_FLOOR, true);
+  }
+  const FURN_H = { wardrobe: 2.4, cabinet: 2.2, tallCab: 2.4, fridge: 1.9, kitchenCounter: 0.85, island: 0.9, diningTable: 0.75, roundDining: 0.75, roundTable: 0.75, table: 0.75, desk: 0.75, bed: 0.55, sofa: 0.78, sectional: 0.78, coffee: 0.42, roundCoffee: 0.42, vanity: 0.82 };
+  for (const f of (FL0.furniture || [])) {
+    if (!Array.isArray(f) || f.length < 6) continue;
+    const [kind, cx, cz, fw, fd, rot = 0, _fl, opts] = f;
+    const c = Math.cos(rot), s = Math.sin(rot), hw = fw / 2, hd = fd / 2;
+    const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([dx, dz]) => [cx + dx * c - dz * s, cz + dx * s + dz * c]);
+    const fy = LV0.floor + (Number(opts?.h) || FURN_H[kind] || 0.8);
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) % 4];
+      addS3(a[0], a[1], b[0], b[1], SNAP_Y_FLOOR, true);
+      addS3(a[0], a[1], b[0], b[1], fy, false);
+    }
+  }
+}
+
+function snapAxisToEdge(startX, startZ, rawX, rawZ, axis) {
+  // Intersect locked axis line (axis='X' => z=startZ; axis='Y' => x=startX) with all 2D object edges
+  let bestVal = null, bestDist = 0.38, bestEdge = null;
+  for (const e of SNAP_EDGES_2D) {
+    const [ax, az, bx, bz] = e;
+    if (axis === 'X') {
+      const zMin = Math.min(az, bz) - 0.08, zMax = Math.max(az, bz) + 0.08;
+      if (startZ < zMin || startZ > zMax) continue;
+      let hitX;
+      if (Math.abs(bz - az) < 1e-4) {
+        // Horizontal edge collinear with axis — snap to its closer endpoint
+        hitX = Math.abs(ax - rawX) < Math.abs(bx - rawX) ? ax : bx;
+      } else {
+        const t = Math.max(0, Math.min(1, (startZ - az) / (bz - az)));
+        hitX = ax + (bx - ax) * t;
+      }
+      if (Math.abs(hitX - startX) < 0.04) continue;
+      const d = Math.abs(hitX - rawX);
+      if (d < bestDist) { bestDist = d; bestVal = hitX; bestEdge = e; }
+    } else {
+      const xMin = Math.min(ax, bx) - 0.08, xMax = Math.max(ax, bx) + 0.08;
+      if (startX < xMin || startX > xMax) continue;
+      let hitZ;
+      if (Math.abs(bx - ax) < 1e-4) {
+        hitZ = Math.abs(az - rawZ) < Math.abs(bz - rawZ) ? az : bz;
+      } else {
+        const t = Math.max(0, Math.min(1, (startX - ax) / (bx - ax)));
+        hitZ = az + (bz - az) * t;
+      }
+      if (Math.abs(hitZ - startZ) < 0.04) continue;
+      const d = Math.abs(hitZ - rawZ);
+      if (d < bestDist) { bestDist = d; bestVal = hitZ; bestEdge = e; }
+    }
+  }
+  return bestVal !== null ? { val: bestVal, edge: bestEdge } : null;
+}
+
+function snapMeasureAtScreen(clientX, clientY, startPt = null) {
+  // Raycast raw 3D point first so we always know cursor world coordinates
+  compNdc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  compRay.setFromCamera(compNdc, camera);
+  let rx = 0, ry = startPt ? (startPt[2] ?? SNAP_Y_FLOOR) : SNAP_Y_FLOOR, rz = 0, hitOk = false;
+  if (startPt) {
+    const startPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ry);
+    if (compRay.ray.intersectPlane(startPlane, measureHit)) {
+      rx = measureHit.x; rz = measureHit.z; hitOk = true;
+    }
+  }
+  if (!hitOk) {
+    const fGroup = floors[f0Key]?.group;
+    if (fGroup) {
+      const hits = compRay.intersectObjects(fGroup.children, true);
+      for (const h of hits) {
+        if (h.object?.visible && h.object.isMesh) {
+          rx = h.point.x; ry = Math.max(SNAP_Y_FLOOR, h.point.y); rz = h.point.z; hitOk = true; break;
+        }
+      }
+    }
+    if (!hitOk && compRay.ray.intersectPlane(measurePlane, measureHit)) {
+      rx = measureHit.x; ry = SNAP_Y_FLOOR; rz = measureHit.z; hitOk = true;
+    }
+  }
+
+  // If measuring Point 2 (startPt set): lock X or Y (plan Z) axis within ±22°, and snap to opposite object edge along that axis!
+  if (startPt && hitOk) {
+    const dx = rx - startPt[0], dz = rz - startPt[1];
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.05) {
+      const angX = Math.abs(Math.atan2(Math.abs(dz), Math.abs(dx))); // 0 = along X
+      const angY = Math.abs(Math.atan2(Math.abs(dx), Math.abs(dz))); // 0 = along Z (plan Y)
+      const LOCK_RAD = 22 * Math.PI / 180;
+      if (angX <= LOCK_RAD) {
+        const edgeHit = snapAxisToEdge(startPt[0], startPt[1], rx, startPt[1], 'X');
+        if (edgeHit) {
+          const e = edgeHit.edge;
+          return { x: edgeHit.val, z: startPt[1], y: startPt[2] ?? SNAP_Y_FLOOR, type: 'edge', ortho: true, axis: 'X', edge: [e[0], startPt[2] ?? SNAP_Y_FLOOR, e[1], e[2], startPt[2] ?? SNAP_Y_FLOOR, e[3]] };
+        }
+        return { x: rx, z: startPt[1], y: startPt[2] ?? SNAP_Y_FLOOR, type: 'ortho', ortho: true, axis: 'X', edge: null };
+      }
+      if (angY <= LOCK_RAD) {
+        const edgeHit = snapAxisToEdge(startPt[0], startPt[1], startPt[0], rz, 'Y');
+        if (edgeHit) {
+          const e = edgeHit.edge;
+          return { x: startPt[0], z: edgeHit.val, y: startPt[2] ?? SNAP_Y_FLOOR, type: 'edge', ortho: true, axis: 'Y', edge: [e[0], startPt[2] ?? SNAP_Y_FLOOR, e[1], e[2], startPt[2] ?? SNAP_Y_FLOOR, e[3]] };
+        }
+        return { x: startPt[0], z: rz, y: startPt[2] ?? SNAP_Y_FLOOR, type: 'ortho', ortho: true, axis: 'Y', edge: null };
+      }
+    }
+  }
+
+  // Screen-space corner/vertex snap (22px radius)
+  let bestV = null, bestVd = 22;
+  for (const v of SNAP_VERTS_3D) {
+    const sp = proj(v[0], v[1], v[2]);
+    if (!sp) continue;
+    const d = Math.hypot(sp[0] - clientX, sp[1] - clientY);
+    if (d < bestVd) { bestVd = d; bestV = v; }
+  }
+  if (bestV) {
+    return { x: bestV[0], z: bestV[2], y: bestV[1], type: 'vertex', ortho: false, axis: '', edge: null };
+  }
+
+  // Screen-space object-edge snap (18px radius) — snaps to walls, cabinets, furniture edges!
+  let bestE = null, bestEd = 18, bestEdgeSeg = null;
+  for (const e of SNAP_EDGES_3D) {
+    const pa = proj(e[0], e[1], e[2]), pb = proj(e[3], e[4], e[5]);
+    if (!pa || !pb) continue;
+    const edx = pb[0] - pa[0], edy = pb[1] - pa[1], l2 = edx * edx + edy * edy;
+    if (l2 < 4) continue;
+    const t = Math.max(0, Math.min(1, ((clientX - pa[0]) * edx + (clientY - pa[1]) * edy) / l2));
+    const d = Math.hypot(pa[0] + edx * t - clientX, pa[1] + edy * t - clientY);
+    if (d < bestEd) {
+      bestEd = d;
+      bestE = [mix(e[0], e[3], t), mix(e[1], e[4], t), mix(e[2], e[5], t)];
+      bestEdgeSeg = e;
+    }
+  }
+  if (bestE) {
+    return { x: bestE[0], z: bestE[2], y: bestE[1], type: 'edge', ortho: false, axis: '', edge: bestEdgeSeg };
+  }
+
+  if (!hitOk) return null;
+  return { x: rx, z: rz, y: ry, type: 'free', ortho: false, axis: '', edge: null };
+}
+
+function syncMeasBar() {
+  if (!measTipEl) return;
+  if (measUndoEl) measUndoEl.disabled = freeMeasures.length === 0 && !freeMeasureStart;
+  if (measClearEl) measClearEl.disabled = freeMeasures.length === 0 && !freeMeasureStart;
+  if (!freeMeasureStart) {
+    if (freeMeasureSnap?.type === 'vertex') measTipEl.textContent = '已吸附物体角点 · 点击确定起点';
+    else if (freeMeasureSnap?.type === 'edge') measTipEl.textContent = '已吸附物体边缘 · 点击确定起点';
+    else if (freeMeasures.length > 0) measTipEl.textContent = `已测 ${freeMeasures.length} 段 · 靠近物体边缘自动吸附起点`;
+    else measTipEl.textContent = '靠近墙体或家具边缘自动吸附起点';
+  } else {
+    const axStr = freeMeasureSnap?.axis ? `锁定 ${freeMeasureSnap.axis} 轴 · ` : '';
+    if (freeMeasureSnap?.type === 'edge') measTipEl.textContent = `${axStr}已吸附终点物体边缘 · 点击完成`;
+    else if (freeMeasureSnap?.type === 'vertex') measTipEl.textContent = `${axStr}已吸附终点角点 · 点击完成`;
+    else if (freeMeasureSnap?.axis) measTipEl.textContent = `${axStr}移动至目标边缘自动吸附`;
+    else measTipEl.textContent = '沿 X/Y 轴自动锁定 · 靠近终点边缘自动吸附';
+  }
+}
+
+function setFreeMeasure(on) {
+  freeMeasureOn = !!on;
+  if (!freeMeasureOn) {
+    // Turning off 测距 clears all measurement annotations
+    freeMeasureStart = null;
+    freeMeasureSnap = null;
+    freeMeasures.length = 0;
+  }
+  $('#freeMeasure')?.classList.toggle('on', freeMeasureOn);
+  document.body.classList.toggle('measure-on', freeMeasureOn);
+  syncMeasBar();
+  renderFreeOverlay();
+}
+
+function matchBakeRoomForLabel(lb) {
+  const bake = floors[f0Key]?.bake;
+  if (!bake?.rooms?.length) return null;
+  // Exact lookup in bake.idTex raster (distinguishes duplicate room names like two 次卧室)
+  if (lb.p && bake.idTex?.image?.data && bake.box) {
+    const W = bake.idTex.image.width, H = bake.idTex.image.height, img = bake.idTex.image.data;
+    const gx = Math.max(0, Math.min(W - 1, Math.round((lb.p[0] - bake.box.x) * bake.box.z * W)));
+    const gz = Math.max(0, Math.min(H - 1, Math.round((lb.p[1] - bake.box.y) * bake.box.w * H)));
+    const readId = (x, z) => {
+      if (x < 0 || x >= W || z < 0 || z >= H) return 0;
+      const v = img[z * W + x]; // THREE.RedFormat = 1 byte per pixel!
+      return (v && v !== 255) ? v : 0;
+    };
+    let rid = readId(gx, gz);
+    if (!rid) {
+      outer: for (let rr = 1; rr <= 18; rr++) {
+        for (let dx = -rr; dx <= rr; dx++) {
+          for (const dz of [-rr, rr]) { rid = readId(gx + dx, gz + dz); if (rid) break outer; }
+        }
+        for (let dz = -rr + 1; dz <= rr - 1; dz++) {
+          for (const dx of [-rr, rr]) { rid = readId(gx + dx, gz + dz); if (rid) break outer; }
+        }
+      }
+    }
+    if (rid) {
+      const hit = bake.rooms.find(r => r.id === rid);
+      if (hit) return hit;
+    }
+  }
+  return bake.rooms.find(r => r.name === lb.n) || null;
+}
+
+function renderMeasSegmentSvg(a, b, { preview = false, ortho = false, axis = '', delIdx = -1, isNight = false } = {}) {
+  const ay = a[2] ?? (LV0.floor + 0.06), by = b[2] ?? (LV0.floor + 0.06);
+  const pa = proj(a[0], ay + 0.02, a[1]), pb = proj(b[0], by + 0.02, b[1]);
+  if (!pa || !pb) return '';
+  const distM = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (distM < 0.01) return '';
+  const mm = Math.round(distM * 1000);
+  const lineCol = axis === 'X' ? '#e11d48' : (axis === 'Y' ? '#16a34a' : (isNight ? '#75a8ff' : '#002FA7'));
+  const pillBg = isNight ? 'rgba(24,30,44,0.92)' : 'rgba(255,255,255,0.94)';
+  const pillSt = isNight ? 'rgba(130,175,255,0.45)' : 'rgba(0,47,167,0.22)';
+  const txtPri = isNight ? '#8fb8ff' : '#002FA7';
+  const txtSub = isNight ? 'rgba(215,226,248,0.68)' : 'rgba(28,32,38,0.52)';
+  const mx = (pa[0] + pb[0]) / 2, my = (pa[1] + pb[1]) / 2 - 18;
+  const tagTxt = axis ? `${axis}轴` : (ortho ? '正交' : '');
+  const mStr = `${distM.toFixed(2)} m`, mmStr = `${mm} mm`;
+  const tagW = tagTxt ? 34 : 0;
+  const delW = delIdx >= 0 ? 22 : 0;
+  const pw = 114 + tagW + delW, ph = 26;
+  const rx = mx - pw / 2, ry = my - ph / 2;
+  let out = '';
+  out += `<line x1="${pa[0].toFixed(1)}" y1="${pa[1].toFixed(1)}" x2="${pb[0].toFixed(1)}" y2="${pb[1].toFixed(1)}" stroke="${lineCol}" stroke-width="${preview ? '2.2' : '2.4'}"${preview ? ' stroke-dasharray="6 4"' : ''}/>`;
+  out += `<circle cx="${pa[0].toFixed(1)}" cy="${pa[1].toFixed(1)}" r="4.2" fill="${lineCol}" stroke="#fff" stroke-width="1.6"/>`;
+  out += `<circle cx="${pb[0].toFixed(1)}" cy="${pb[1].toFixed(1)}" r="4.2" fill="${lineCol}" stroke="#fff" stroke-width="1.6"/>`;
+  out += `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${pw}" height="${ph}" rx="13" fill="${pillBg}" stroke="${pillSt}" stroke-width="1"/>`;
+  let cx = rx + 10;
+  if (tagTxt) {
+    out += `<rect x="${(cx - 2).toFixed(1)}" y="${(ry + 5).toFixed(1)}" width="30" height="16" rx="8" fill="${isNight ? 'rgba(110,161,255,0.20)' : 'rgba(0,47,167,0.10)'}"/>`;
+    out += `<text x="${(cx + 13).toFixed(1)}" y="${(ry + 16.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtPri}">${tagTxt}</text>`;
+    cx += tagW;
+  }
+  out += `<text x="${cx.toFixed(1)}" y="${(ry + 17).toFixed(1)}" font-size="11.5" font-weight="700" fill="${txtPri}">${mStr}</text>`;
+  out += `<text x="${(cx + 50).toFixed(1)}" y="${(ry + 16.5).toFixed(1)}" font-size="10" font-weight="500" fill="${txtSub}">${mmStr}</text>`;
+  if (delIdx >= 0) {
+    const dx = rx + pw - 13, dy = ry + ph / 2;
+    out += `<g class="m-del" data-del="${delIdx}"><circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="8" fill="${isNight ? 'rgba(255,255,255,0.14)' : 'rgba(28,32,38,0.10)'}"/><text x="${dx.toFixed(1)}" y="${(dy + 3.5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${isNight ? '#fff' : '#4b5563'}">×</text></g>`;
+  }
+  return out;
+}
+
+function renderFreeOverlay() {
+  if (!freeOvEl) return;
+  if (freeNeedleEl && freeMode) {
+    const az = Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
+    freeNeedleEl.style.transform = `rotate(${(-az * 180 / Math.PI).toFixed(1)}deg)`;
+  }
+  if (!freeMode || freeTour.on) { freeOvEl.innerHTML = ''; return; }
+  const isNight = night > 0.45;
+  const fg = isNight ? 'rgba(240,245,255,0.94)' : '#002FA7';
+  const subFg = isNight ? 'rgba(205,218,242,0.74)' : 'rgba(28,32,38,0.58)';
+  const halo = isNight ? 'rgba(20,26,38,0.82)' : 'rgba(255,255,255,0.90)';
+  let s = '';
+  if (freeShowLabels) {
+    FLOOR_LABELS.forEach((l, idx) => {
+      if (!l.p) return;
+      const basePt = proj(l.p[0], LV0.floor + 0.05, l.p[1]);
+      const topPt = proj(l.p[0], LV0.floor + 1.15, l.p[1]);
+      if (!basePt || !topPt) return;
+      const zh = PROPOSAL.plan?.labelOverrides?.[l.n]?.zh || l.n;
+      const en = PROPOSAL.plan?.labelOverrides?.[l.n]?.en || l.e || roomEn(zh);
+      const br = matchBakeRoomForLabel(l);
+      const rk = br ? `${f0Key}:${br.id}` : '';
+      const lit = rk ? !!freeRoomLit.get(rk) : false;
+      if (isNight) {
+        const pw = Math.max(66, zh.length * 14 + 28), ph = 24;
+        const rx = topPt[0] - pw / 2, ry = topPt[1] - ph - 4;
+        const bg = lit ? 'rgba(30,36,52,0.88)' : 'rgba(20,25,38,0.58)';
+        const st = lit ? '#ffd38a' : 'rgba(255,255,255,0.22)';
+        const dot = lit ? '#ffcf78' : 'rgba(255,255,255,0.28)';
+        const tc = lit ? '#fff8eb' : 'rgba(215,224,242,0.56)';
+        s += `<g class="rm-lbl" data-rk="${rk}" data-li="${idx}">`;
+        s += `<line x1="${basePt[0].toFixed(1)}" y1="${basePt[1].toFixed(1)}" x2="${topPt[0].toFixed(1)}" y2="${(ry + ph).toFixed(1)}" stroke="${st}" stroke-width="1" opacity="${lit ? '0.85' : '0.45'}"/>`;
+        s += `<circle cx="${basePt[0].toFixed(1)}" cy="${basePt[1].toFixed(1)}" r="2.8" fill="${dot}"/>`;
+        s += `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${pw}" height="${ph}" rx="12" fill="${bg}" stroke="${st}" stroke-width="${lit ? '1.3' : '0.9'}"/>`;
+        s += `<circle cx="${(rx + 12).toFixed(1)}" cy="${(ry + ph / 2).toFixed(1)}" r="3.6" fill="${dot}"/>`;
+        s += `<text x="${(rx + 22).toFixed(1)}" y="${(ry + 16).toFixed(1)}" font-size="11.5" font-weight="600" fill="${tc}">${zh}</text>`;
+        s += `</g>`;
+      } else {
+        s += `<line x1="${basePt[0].toFixed(1)}" y1="${basePt[1].toFixed(1)}" x2="${topPt[0].toFixed(1)}" y2="${topPt[1].toFixed(1)}" stroke="${fg}" stroke-width="1" opacity="0.7"/>`;
+        s += `<circle cx="${basePt[0].toFixed(1)}" cy="${basePt[1].toFixed(1)}" r="2.8" fill="${fg}"/>`;
+        s += `<text x="${topPt[0].toFixed(1)}" y="${(topPt[1] - 14).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${fg}" stroke="${halo}" stroke-width="3.2" paint-order="stroke">${zh}</text>`;
+        if (en) s += `<text x="${topPt[0].toFixed(1)}" y="${(topPt[1] - 2).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="400" fill="${subFg}" stroke="${halo}" stroke-width="2.6" paint-order="stroke">${en}</text>`;
+      }
+    });
+  }
+  // Committed measurement segments (only shown while 测距 is ON)
+  if (freeMeasureOn) {
+    freeMeasures.forEach((seg, idx) => {
+      s += renderMeasSegmentSvg(seg.a, seg.b, { preview: false, ortho: seg.ortho, axis: seg.axis || '', delIdx: idx, isNight });
+    });
+  }
+  // Live in-progress measurement & magnetic snap indicator
+  if (freeMeasureOn) {
+    if (freeMeasureSnap?.edge) {
+      const e = freeMeasureSnap.edge;
+      const ea = proj(e[0], e[1] + 0.02, e[2]), eb = proj(e[3], e[4] + 0.02, e[5]);
+      if (ea && eb) {
+        s += `<line x1="${ea[0].toFixed(1)}" y1="${ea[1].toFixed(1)}" x2="${eb[0].toFixed(1)}" y2="${eb[1].toFixed(1)}" stroke="#16a34a" stroke-width="3" stroke-linecap="round" opacity="0.82"/>`;
+      }
+    }
+    if (freeMeasureStart) {
+      const sp0 = proj(freeMeasureStart[0], (freeMeasureStart[2] ?? SNAP_Y_FLOOR) + 0.02, freeMeasureStart[1]);
+      if (sp0) s += `<circle cx="${sp0[0].toFixed(1)}" cy="${sp0[1].toFixed(1)}" r="4.8" fill="${isNight ? '#75a8ff' : '#002FA7'}" stroke="#fff" stroke-width="1.8"/>`;
+      if (freeMeasureSnap) {
+        s += renderMeasSegmentSvg(freeMeasureStart, [freeMeasureSnap.x, freeMeasureSnap.z, freeMeasureSnap.y], { preview: true, ortho: freeMeasureSnap.ortho, axis: freeMeasureSnap.axis || '', isNight });
+      }
+    }
+    if (freeMeasureSnap) {
+      const sp = proj(freeMeasureSnap.x, (freeMeasureSnap.y ?? SNAP_Y_FLOOR) + 0.02, freeMeasureSnap.z);
+      if (sp) {
+        if (freeMeasureSnap.type === 'vertex' || freeMeasureSnap.type === 'edge') {
+          // Green dot with white circular ring (exact 空间白模 snap visual)
+          s += `<circle cx="${sp[0].toFixed(1)}" cy="${sp[1].toFixed(1)}" r="9" fill="rgba(22,163,74,0.18)" stroke="#ffffff" stroke-width="2.2"/>`;
+          s += `<circle cx="${sp[0].toFixed(1)}" cy="${sp[1].toFixed(1)}" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/>`;
+        } else {
+          s += `<circle cx="${sp[0].toFixed(1)}" cy="${sp[1].toFixed(1)}" r="4.2" fill="rgba(100,130,175,0.45)" stroke="#ffffff" stroke-width="1.2"/>`;
+        }
+      }
+    }
+  }
+  freeOvEl.innerHTML = s;
+}
+
+// Use pointerdown so innerHTML redraws never swallow clicks on room labels or delete buttons
+freeOvEl?.addEventListener('pointerdown', e => {
+  const del = e.target.closest?.('.m-del');
+  if (del && freeMode) {
+    e.stopPropagation(); e.preventDefault();
+    const idx = Number(del.dataset.del);
+    if (!Number.isNaN(idx) && idx >= 0 && idx < freeMeasures.length) {
+      freeMeasures.splice(idx, 1);
+      syncMeasBar();
+      renderFreeOverlay();
+    }
+    return;
+  }
+  const g = e.target.closest?.('.rm-lbl');
+  if (!g || !freeMode || night < 0.45) return;
+  e.stopPropagation(); e.preventDefault();
+  const rk = g.dataset.rk;
+  if (!rk) return;
+  freeRoomLit.set(rk, !freeRoomLit.get(rk));
+  document.querySelectorAll('#freeKelvinBar button[data-nscene]').forEach(b => b.classList.remove('on'));
+  applyScene(curScene, allBakes, allGlassMats, night, comps.shading?.() ?? 0);
+  focusRoomNight();
+  needs = true;
+  renderFreeOverlay();
+});
+
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!freeMode || !freeMeasureOn || freeTour.on) return;
+  freeMeasureSnap = snapMeasureAtScreen(e.clientX, e.clientY, freeMeasureStart);
+  syncMeasBar();
+  renderFreeOverlay();
+});
+
 renderer.domElement.addEventListener('pointerup', e => {
   if (!freeMode || !downPt || e.button !== 0) return;
   const dist = Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]); downPt = null;
+  if (freeMeasureOn && !freeTour.on) {
+    if (dist > 10) return; // allow camera orbit drag, don't drop slight click tremor
+    const snapped = snapMeasureAtScreen(e.clientX, e.clientY, freeMeasureStart);
+    if (snapped) {
+      if (!freeMeasureStart) {
+        freeMeasureStart = [snapped.x, snapped.z, snapped.y];
+      } else {
+        if (Math.hypot(snapped.x - freeMeasureStart[0], snapped.z - freeMeasureStart[1]) >= 0.02) {
+          freeMeasures.push({ a: freeMeasureStart, b: [snapped.x, snapped.z, snapped.y], ortho: snapped.ortho, axis: snapped.axis || '' });
+        }
+        freeMeasureStart = null;
+      }
+      freeMeasureSnap = snapped;
+      syncMeasBar();
+      renderFreeOverlay();
+    }
+    return;
+  }
   if (dist > 5) return;
   compNdc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   compRay.setFromCamera(compNdc, camera);
@@ -2094,6 +2913,17 @@ function freeDefaultCam() {
   const tgt = new THREE.Vector3(CX, 0.45, CZ);
   return { pos: new THREE.Vector3(tgt.x + Math.sin(az) * Math.cos(el) * dist, tgt.y + Math.sin(el) * dist, tgt.z + Math.cos(az) * Math.cos(el) * dist), tgt };
 }
+function startSphericalFreeAnim(toPos, toTgt, dur = 0.92) {
+  const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
+  const s1 = new THREE.Spherical().setFromVector3(toPos.clone().sub(toTgt));
+  // Shortest angular path for azimuth theta
+  let dTheta = s1.theta - s0.theta;
+  while (dTheta > Math.PI) dTheta -= Math.PI * 2;
+  while (dTheta < -Math.PI) dTheta += Math.PI * 2;
+  s1.theta = s0.theta + dTheta;
+  freeAnim = { on: true, t: 0, dur, s0, s1, t0: orbit.target.clone(), t1: toTgt.clone() };
+  needs = true;
+}
 function resetFreeView(instant = false) {
   if (freeTour.on) setFreeTour(false);
   const { pos, tgt } = freeDefaultCam();
@@ -2102,7 +2932,7 @@ function resetFreeView(instant = false) {
     camera.near = 0.12; camera.far = Math.max(260, SPAN * 10); camera.clearViewOffset(); camera.updateProjectionMatrix();
     camera.position.copy(pos); orbit.target.copy(tgt); orbit.update(); needs = true; return;
   }
-  freeAnim = { on: true, t: 0, dur: 0.65, p0: camera.position.clone(), p1: pos, t0: orbit.target.clone(), t1: tgt }; needs = true;
+  startSphericalFreeAnim(pos, tgt, 0.90);
 }
 function dollyFree(factor) {
   if (!freeMode) return;
@@ -2110,7 +2940,35 @@ function dollyFree(factor) {
   const off = camera.position.clone().sub(orbit.target);
   const nextLen = Math.max(orbit.minDistance, Math.min(orbit.maxDistance, off.length() * factor));
   const p1 = orbit.target.clone().add(off.multiplyScalar(nextLen / Math.max(1e-4, off.length())));
-  freeAnim = { on: true, t: 0, dur: 0.34, p0: camera.position.clone(), p1, t0: orbit.target.clone(), t1: orbit.target.clone() }; needs = true;
+  startSphericalFreeAnim(p1, orbit.target.clone(), 0.36);
+}
+function setFreeTopView() {
+  if (!freeMode) return;
+  if (freeTour.on) setFreeTour(false);
+  $('#freePano')?.classList.remove('on'); $('#freeTop')?.classList.add('on');
+  const dist = Math.max(SPAN * 2.05, 42);
+  const tgt = new THREE.Vector3(CX, 0.2, CZ);
+  const pos = new THREE.Vector3(CX, tgt.y + dist * Math.cos(0.015), CZ + dist * Math.sin(0.015));
+  startSphericalFreeAnim(pos, tgt, 0.95);
+}
+function setFreeKelvin(kVal) {
+  freeKelvin = Number(kVal) || 3500;
+  document.querySelectorAll('#freeKelvinBar button[data-k]').forEach(b => b.classList.toggle('on', Number(b.dataset.k) === freeKelvin));
+  if (night > 0.05) {
+    applyScene(curScene, allBakes, allGlassMats, night, comps.shading?.() ?? 0);
+    focusRoomNight();
+    needs = true;
+  }
+}
+function setFreeNightScene(sc) {
+  applyFreeNightPreset(sc || 'guest');
+  document.querySelectorAll('#freeKelvinBar button[data-nscene]').forEach(b => b.classList.toggle('on', b.dataset.nscene === freeNightScene));
+  if (night > 0.05) {
+    applyScene(curScene, allBakes, allGlassMats, night, comps.shading?.() ?? 0);
+    focusRoomNight();
+    needs = true;
+    renderFreeOverlay();
+  }
 }
 function enterFreeMode() {
   if (freeMode) return;
@@ -2119,22 +2977,37 @@ function enterFreeMode() {
   storageLeave(true); solarArcGroup.visible = false; setPlateMode(null, null, true);
   fovVis = 0; fovU.uVis.value = 0; avatar.setAlpha(0); avatar.setActiveTrail([]);
   for (const f of ORDER) { floors[f].group.visible = true; floors[f].cap.visible = true; }
-  setAllDoors(true, true); setGrowth(1); setCeilingState(false); setAoInterior(false);
+  setAllDoors(false, true); setGrowth(1); setCeilingState(false); setAoInterior(false);
+  applyFreeNightPreset('all');
+  document.querySelectorAll('#freeKelvinBar button[data-nscene]').forEach(b => b.classList.toggle('on', b.dataset.nscene === 'all'));
   document.body.classList.add('free-on', 'show-3d', 'hide-cad');
   $('#cover')?.classList.remove('on'); $('#chap').classList.add('on');
-  $('#chapN').textContent = '3D'; $('#chapT').textContent = '数字孪生'; $('#chapS').textContent = 'DIGITAL TWIN';
+  $('#chapN').textContent = '3D'; $('#chapT').textContent = '白模空间'; $('#chapS').textContent = 'WHITE MODEL SPACE';
   $('#freeBtnTxt').textContent = '返回提案';
-  applyOrbitMouseMode(); orbit.enabled = true; resetFreeView(true); applyLook(look); needs = true;
+  $('#freePano')?.classList.add('on'); $('#freeTop')?.classList.remove('on');
+  applyOrbitMouseMode(); orbit.minDistance = 2.5; orbit.maxDistance = Math.max(60, SPAN * 3.2); orbit.enabled = true;
+  // Cinematic dynamic entrance glide into default 全景 view
+  const { pos, tgt } = freeDefaultCam();
+  camera.fov = 26; camera.aspect = innerWidth / Math.max(1, innerHeight);
+  camera.near = 0.12; camera.far = Math.max(260, SPAN * 10); camera.clearViewOffset(); camera.updateProjectionMatrix();
+  const az0 = D2R(-26), el0 = D2R(64), dist0 = Math.max(SPAN * 2.35, 48);
+  orbit.target.copy(tgt);
+  camera.position.set(tgt.x + Math.sin(az0) * Math.cos(el0) * dist0, tgt.y + Math.sin(el0) * dist0, tgt.z + Math.cos(az0) * Math.cos(el0) * dist0);
+  camera.lookAt(orbit.target); camera.updateMatrixWorld();
+  startSphericalFreeAnim(pos, tgt, 1.15);
+  applyLook(look); needs = true;
 }
-function exitFreeMode() {
+function exitFreeMode(targetBeat = null) {
   if (!freeMode) return;
   if (freeTour.on) setFreeTour(false);
   freeMode = false; freeAnim.on = false; spacePanHold = false; orbit.enabled = false;
+  freeMeasureOn = false; freeMeasureStart = null; freeMeasureSnap = null; freeMeasures.length = 0;
   for (const f of ORDER) if (f !== f0Key) { floors[f].group.visible = false; floors[f].cap.visible = false; if (floors[f].ceiling) floors[f].ceiling.visible = false; }
-  document.body.classList.remove('free-on', 'pan-mode');
-  $('#freeBtnTxt').textContent = '数字孪生'; $('#freeTour')?.classList.remove('on');
+  document.body.classList.remove('free-on', 'pan-mode', 'measure-on');
+  $('#freeBtnTxt').textContent = '白模空间'; $('#freeTour')?.classList.remove('on'); $('#freeMeasure')?.classList.remove('on');
+  renderFreeOverlay();
   if (lookT > 0.5 || look > 0.5) setNight(false, true);
-  go(freeReturnBeat, { instant: true });
+  go(targetBeat !== null ? targetBeat : freeReturnBeat, { instant: true });
 }
 
 // =====================================================================================================
@@ -2146,9 +3019,14 @@ let homeSeq = { on: false, t: 0, doorOpened: false };
 let spaceWalk = { si: 0, p: 0, target: 0, rippleFired: false };
 let plateOn = false;
 
+function ensurePlateLoaded(im) {
+  if (im && !im.src && im.dataset.src) { im.src = im.dataset.src; im.decode?.().catch(() => {}); }
+}
 function setPlateMode(activeKey, underKey = null, instant = false) {
   const on = !!activeKey;
   const imgs = Object.values(PLATES);
+  if (activeKey && PLATES[activeKey]) ensurePlateLoaded(PLATES[activeKey]);
+  if (underKey && PLATES[underKey]) ensurePlateLoaded(PLATES[underKey]);
   if (instant) { plateWrap.style.transition = 'none'; for (const im of imgs) im.style.transition = 'none'; }
   plateOn = on;
   plateWrap.classList.toggle('on', on);
@@ -2182,6 +3060,9 @@ function syncUI(b) {
   document.querySelectorAll('#legend .lg').forEach(el => el.classList.toggle('on', +el.dataset.b === b));
   $('#solar').classList.toggle('on', b === BT.SOLAR);
   $('#stor').classList.toggle('on', b === BT.STOR);
+  $('#storSpec')?.classList.toggle('on', b === BT.STOR);
+  if ($('#navPrev')) $('#navPrev').disabled = (b <= 0);
+  if ($('#navNext')) $('#navNext').disabled = (b >= BEATS.length - 1);
   $('#liv').classList.toggle('on', split);
   if (split) setSpaceGallery(item.spaceIndex);
 }
@@ -2328,15 +3209,40 @@ $('#btnArray')?.addEventListener('click', e => { e.stopPropagation(); setStorFly
 $('#endRestart')?.addEventListener('click', e => { e.stopPropagation(); go(BT.COVER, { coverPhase: 'title' }); });
 $('#endTwin')?.addEventListener('click', e => { e.stopPropagation(); enterFreeMode(); });
 $('#freeBtn')?.addEventListener('click', e => { e.stopPropagation(); if (freeMode) exitFreeMode(); else enterFreeMode(); });
-$('#freeRot')?.addEventListener('click', e => { e.stopPropagation(); setPanMode(false); });
-$('#freePan')?.addEventListener('click', e => { e.stopPropagation(); setPanMode(true); });
+$('#freePano')?.addEventListener('click', e => { e.stopPropagation(); $('#freePano')?.classList.add('on'); $('#freeTop')?.classList.remove('on'); resetFreeView(false); });
+$('#freeTop')?.addEventListener('click', e => { e.stopPropagation(); setFreeTopView(); });
+$('#freeLabels')?.addEventListener('click', e => { e.stopPropagation(); freeShowLabels = !freeShowLabels; $('#freeLabels')?.classList.toggle('on', freeShowLabels); renderFreeOverlay(); });
+$('#freeMeasure')?.addEventListener('click', e => { e.stopPropagation(); if (freeTour.on) setFreeTour(false); setFreeMeasure(!freeMeasureOn); });
+$('#measUndo')?.addEventListener('click', e => {
+  e.stopPropagation();
+  if (freeMeasureStart) freeMeasureStart = null;
+  else if (freeMeasures.length) freeMeasures.pop();
+  syncMeasBar(); renderFreeOverlay();
+});
+$('#measClear')?.addEventListener('click', e => {
+  e.stopPropagation();
+  freeMeasureStart = null; freeMeasures.length = 0;
+  syncMeasBar(); renderFreeOverlay();
+});
+$('#measExit')?.addEventListener('click', e => { e.stopPropagation(); setFreeMeasure(false); });
+$('#freeCompass')?.addEventListener('click', e => { e.stopPropagation(); $('#freePano')?.classList.add('on'); $('#freeTop')?.classList.remove('on'); resetFreeView(false); });
+$('#freeCustom')?.addEventListener('click', e => { e.stopPropagation(); exitFreeMode(BT.STOR); });
+document.querySelectorAll('#freeKelvinBar button[data-k]').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation(); setFreeKelvin(b.dataset.k);
+}));
+document.querySelectorAll('#freeKelvinBar button[data-nscene]').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation(); setFreeNightScene(b.dataset.nscene);
+}));
 $('#freeDay')?.addEventListener('click', e => { e.stopPropagation(); if (freeTour.on) setFreeTour(false); setNight(false); });
 $('#freeNight')?.addEventListener('click', e => { e.stopPropagation(); if (freeTour.on) setFreeTour(false); setNight(true); });
 $('#freeDoors')?.addEventListener('click', e => { e.stopPropagation(); if (freeTour.on) setFreeTour(false); setAllDoors(!freeDoorsOpen, false); });
 $('#freeCurtain')?.addEventListener('click', e => {
   e.stopPropagation(); if (freeTour.on) setFreeTour(false);
   const next = comps.curtainsOpen > 0.5 ? 0.12 : 0.92;
-  comps.setCurtains(next, false); $('#freeCurtain').classList.toggle('on', next < 0.5); $('#btnCurtain')?.classList.toggle('on', next < 0.5); needs = true;
+  comps.setCurtains(next, false);
+  const btn = $('#freeCurtain');
+  if (btn) { btn.classList.toggle('on', next < 0.5); btn.textContent = next < 0.5 ? '窗帘 · 关' : '窗帘 · 开'; }
+  $('#btnCurtain')?.classList.toggle('on', next < 0.5); needs = true;
 });
 $('#freeTour')?.addEventListener('click', e => { e.stopPropagation(); setFreeTour(!freeTour.on); });
 $('#freeZoomIn')?.addEventListener('click', e => { e.stopPropagation(); dollyFree(0.74); });
@@ -2344,29 +3250,84 @@ $('#freeZoomOut')?.addEventListener('click', e => { e.stopPropagation(); dollyFr
 $('#freeReset')?.addEventListener('click', e => { e.stopPropagation(); resetFreeView(false); });
 
 addEventListener('keyup', e => { if (e.key === ' ' && spacePanHold) { spacePanHold = false; if (freeMode) applyOrbitMouseMode(); } });
+const veilActive = () => {
+  const v = $('#veil');
+  return !!(v && v.classList.contains('french-intro') && !v.classList.contains('dismiss'));
+};
+let storDownPt = null;
+addEventListener('pointerdown', e => {
+  if (veilActive()) return;
+  if (beat === BT.STOR && ST.focusT > 0.5 && e.button === 0) storDownPt = [e.clientX, e.clientY];
+});
 addEventListener('click', e => {
+  if (veilActive()) return;
+  if (beat === BT.STOR && ST.focusT > 0.5) {
+    const moved = storDownPt ? Math.hypot(e.clientX - storDownPt[0], e.clientY - storDownPt[1]) : 0;
+    storDownPt = null;
+    if (moved < 6 && !e.target.closest('#storPreview, #storSpec, #navDock, #stor, #freeBtn')) {
+      closeStorPreview(false);
+    }
+    return;
+  }
   if (freeMode || beat === BT.END || EXPORT_BASE) return;
-  if (e.target.closest('#dots, #solar, #liv, #wall, #stor, #freeBtn, #freeHud, #ending')) return;
+  if (e.target.closest('#veil, #dots, #navDock, #coverCue, #solar, #liv, #wall, #stor, #storSpec, #storPreview, #freeBtn, #freeHud, #ending')) return;
+  if (beat === BT.STOR) {
+    // On mobile, allow tapping far left/right edges outside #storSpec to go prev/next page
+    if (innerWidth <= 820) {
+      if (e.clientX < innerWidth * 0.20) { retreatStep(); return; }
+      if (e.clientX > innerWidth * 0.80) { advanceStep(); return; }
+    }
+    return;
+  }
+  if (innerWidth <= 820) {
+    if (e.clientX < innerWidth * 0.28) { retreatStep(); return; }
+    advanceStep();
+    return;
+  }
   advanceStep();
 });
 let wheelAcc = 0, wheelLock = 0;
 addEventListener('wheel', e => {
-  if (freeMode || EXPORT_BASE) return;
+  if (veilActive() || freeMode || beat === BT.STOR || EXPORT_BASE) return;
   if (e.target.closest?.('#wall') && wallVis > 0.5) return;
   const now = performance.now(); if (now < wheelLock) return;
   wheelAcc += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
   if (Math.abs(wheelAcc) > 90) { const dir = Math.sign(wheelAcc); wheelAcc = 0; wheelLock = now + 900; if (dir > 0) advanceStep(); else retreatStep(); }
 }, { passive: true });
 
+// Horizontal swipe navigation disabled on all non-PC devices (Phone & iPad) per user spec
+{
+  let tx0 = 0, ty0 = 0, tracking = false;
+  addEventListener('touchstart', e => {
+    if (IS_NON_PC || veilActive() || freeMode || beat === BT.STOR || EXPORT_BASE || e.touches.length !== 1) return;
+    if (e.target.closest?.('#veil, #storSpec, #storPreview, #solar, #wall, #freeHud')) return;
+    tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; tracking = true;
+  }, { passive: true });
+  addEventListener('touchend', e => {
+    if (IS_NON_PC || !tracking || !e.changedTouches.length) return;
+    tracking = false;
+    const dx = e.changedTouches[0].clientX - tx0, dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) advanceStep(); else retreatStep();
+    }
+  }, { passive: true });
+}
+
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || veilActive()) return;
   const k = e.key;
   if (freeMode) {
-    if (k === 'Escape') { e.preventDefault(); exitFreeMode(); }
+    if (k === 'Escape') {
+      e.preventDefault();
+      if (freeMeasureOn && freeMeasureStart) { freeMeasureStart = null; syncMeasBar(); renderFreeOverlay(); }
+      else if (freeMeasureOn) setFreeMeasure(false);
+      else exitFreeMode();
+    }
     else if (k === ' ' && !spacePanHold) { e.preventDefault(); spacePanHold = true; applyOrbitMouseMode(); }
     else if (k === '+' || k === '=') { e.preventDefault(); dollyFree(0.78); }
     else if (k === '-' || k === '_') { e.preventDefault(); dollyFree(1.28); }
     else if (k.toLowerCase() === 'r') { e.preventDefault(); resetFreeView(false); }
+    else if (k.toLowerCase() === 'm') { e.preventDefault(); if (freeTour.on) setFreeTour(false); setFreeMeasure(!freeMeasureOn); }
     else if (k.toLowerCase() === 'n') { if (freeTour.on) setFreeTour(false); setNight(lookT < 0.5); }
     else if (k.toLowerCase() === 'c') $('#freeCurtain')?.click();
     else if (k.toLowerCase() === 'd') $('#freeDoors')?.click();
@@ -2398,23 +3359,32 @@ function step(dt) {
 
   if (freeMode) {
     if (freeTour.on) { stepFreeTour(dt); if (avatar.step(dt)) moving = true; moving = true; }
-    else {
-      if (freeAnim.on) {
-        freeAnim.t = Math.min(1, freeAnim.t + dt / freeAnim.dur);
-        const k = s5(freeAnim.t);
-        camera.position.lerpVectors(freeAnim.p0, freeAnim.p1, k);
-        orbit.target.lerpVectors(freeAnim.t0, freeAnim.t1, k);
-        if (freeAnim.t >= 1) freeAnim.on = false;
-        moving = true;
-      }
-      orbit.update();
+    else if (freeAnim.on) {
+      freeAnim.t = Math.min(1, freeAnim.t + dt / freeAnim.dur);
+      const k = s5(freeAnim.t);
+      const s = new THREE.Spherical(
+        mix(freeAnim.s0.radius, freeAnim.s1.radius, k),
+        mix(freeAnim.s0.phi, freeAnim.s1.phi, k),
+        mix(freeAnim.s0.theta, freeAnim.s1.theta, k)
+      );
+      orbit.target.lerpVectors(freeAnim.t0, freeAnim.t1, k);
+      camera.position.copy(orbit.target).add(new THREE.Vector3().setFromSpherical(s));
+      camera.lookAt(orbit.target);
+      camera.updateMatrixWorld();
+      if (freeAnim.t >= 1) { freeAnim.on = false; orbit.update(); }
+      moving = true;
+    } else {
+      if (orbit.update()) moving = true;
     }
     if (comps.step(dt)) { moving = true; shadowDirty = Math.max(shadowDirty, 2); if (night > 0.01) { applyScene(curScene, allBakes, allGlassMats, night, comps.shading()); focusRoomNight(); } }
     if (lightWellGlass.update(dt, night, curScene.k, comps.shading())) moving = true;
     if (shadowDirty > 0) { renderer.shadowMap.needsUpdate = true; shadowDirty--; needs = true; }
     if (moving) { needs = true; idleUntil = performance.now() + 350; }
-    if (needs || performance.now() < idleUntil) { composer.render(); needs = false; }
+    if (needs || performance.now() < idleUntil) { renderFrame(); renderFreeOverlay(); needs = false; }
     return;
+  }
+  if (beat === BT.STOR && !camTrans.on && orbit.enabled) {
+    if (orbit.update()) { moving = true; renderHairlines(); }
   }
 
   if (dive.on) {
@@ -2510,6 +3480,9 @@ function step(dt) {
   if (fovVis > 0.008) moving = true;
 
   if (rippleU.uT.value < rippleU.uLife.value) { rippleU.uT.value += dt; moving = true; }
+  if (beat === BT.STOR && !camTrans.on && orbit.enabled) {
+    if (orbit.update()) { moving = true; renderHairlines(); }
+  }
   if (comps.step(dt)) { moving = true; shadowDirty = Math.max(shadowDirty, 2); if (night > 0.01) { applyScene(curScene, allBakes, allGlassMats, night, comps.shading()); focusRoomNight(); } }
   if (lightWellGlass.update(dt, night, curScene.k, comps.shading())) moving = true;
   if (avatar.step(dt)) moving = true;
@@ -2518,13 +3491,14 @@ function step(dt) {
   if (shadowDirty > 0) { renderer.shadowMap.needsUpdate = true; shadowDirty--; needs = true; }
   if (moving) { needs = true; idleUntil = performance.now() + 350; }
   if (beat === BT.COVER && !moving && !needs) return;
-  if (needs || performance.now() < idleUntil) { composer.render(); renderHairlines(); needs = false; }
+  if (needs || performance.now() < idleUntil) { renderFrame(); renderHairlines(); renderFreeOverlay(); needs = false; }
 }
 
 // =====================================================================================================
 // 15. Boot, Populate Metadata & Expose Deterministic QA / Export API (`window.__lp`)
 // =====================================================================================================
 applyLook(Q.get('night') === '1' ? 1 : 0);
+comps.setCurtains(0.84, true);
 renderCadSvg();
 
 const projName = PROPOSAL.meta?.name || '空间提案';
@@ -2535,6 +3509,255 @@ coverSloganEl.textContent = projSlogan;
 $('#endName').textContent = projName;
 $('#endMeta').textContent = `${SITE_GEO.city}　${areaSqm} m²　${Math.abs(SITE_GEO.lat).toFixed(2)}° ${SITE_GEO.lat >= 0 ? 'N' : 'S'}`;
 document.title = `${projName} · ${SITE_GEO.city.replace(/\s*·\s*/g, '')}`;
+
+// Apply Cover Font & Design Studio credit configured during Skill Stage 0 (proposal.json)
+{
+  const initFont = PROPOSAL.cover?.font || PROPOSAL.meta?.font || 'serif';
+  document.body.dataset.coverFont = ['serif', 'sans', 'kai', 'editorial'].includes(initFont) ? initFont : 'serif';
+  const studio = (PROPOSAL.meta?.studio || PROPOSAL.meta?.company || '').trim();
+  const studioText = studio ? `DESIGNED BY · ${studio}` : '';
+  if ($('#coverStudio')) $('#coverStudio').textContent = studioText;
+  if ($('#endStudio')) $('#endStudio').textContent = studioText;
+  $('#navPrev')?.addEventListener('click', e => { e.stopPropagation(); retreatStep(); });
+  $('#navNext')?.addEventListener('click', e => { e.stopPropagation(); advanceStep(); });
+  $('#coverCue')?.addEventListener('click', e => { e.stopPropagation(); advanceStep(); });
+}
+
+// Flagship Custom Cabinetry Configurator (6 dimensions + 3D model finish sync + Excel .xls export)
+{
+  const specEl = $('#storSpec');
+  const baseInput = $('#spBasePrice');
+  if (specEl && baseInput) {
+    baseInput.value = String(ST_SPEC.basePrice);
+    const addLabel = v => v ? `+${v} 元/m²` : '基准含';
+    const renderChips = (elId, list, activeId, onPick, withDot = false) => {
+      const wrap = $(elId); if (!wrap) return;
+      wrap.innerHTML = list.map(item => {
+        const on = item.id === activeId ? ' on' : '';
+        const dot = (withDot && item.hex) ? `<i class="dot" style="background:${item.hex}"></i>` : '';
+        const add = item.add ? `<span class="add">+${item.add}</span>` : '';
+        return `<button type="button" class="sp-chip${on}" data-id="${item.id}">${dot}${item.name}${add}</button>`;
+      }).join('');
+      wrap.querySelectorAll('button').forEach(btn => btn.addEventListener('click', e => {
+        e.stopPropagation(); onPick(btn.dataset.id); refreshStorBudget();
+      }));
+    };
+    const exportBudgetExcel = () => {
+      const p = stPicked(), uPrice = stUnitPrice(), total = STOR.projArea * uPrice;
+      const studio = (PROPOSAL.meta?.studio || PROPOSAL.meta?.company || '全案设计机构').trim();
+      const today = new Date().toISOString().slice(0, 10);
+      const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const TYPE_CN = { tall: '通顶高柜/衣柜', low: '地柜/操作台', media: '电视矮柜', console: '玄关/端景柜', island: '餐岛/吧台', displayCabinet: '展示柜', vanity: '浴室柜', kitchenCooktop: '灶台橱柜', kitchenSink: '水槽橱柜' };
+      const groupRows = ST_LAYOUT.bands.map((bd, idx) => {
+        const sub = bd.projArea * uPrice;
+        return `<tr><td>${idx + 1}</td><td>${esc(bd.g.name)}</td><td>${bd.n}</td><td>${bd.len.toFixed(2)}</td><td>${bd.projArea.toFixed(2)}</td><td>${Math.round(bd.vol)}</td><td>${Math.round(uPrice)}</td><td><b>${Math.round(sub)}</b></td></tr>`;
+      }).join('');
+      let uid = 0;
+      const unitRows = ST_LAYOUT.bands.flatMap(bd => bd.g.units.map(u => {
+        uid++;
+        return `<tr><td>${uid}</td><td>${esc(bd.g.name)}</td><td>${esc(TYPE_CN[u.t] || u.t)}</td><td>${u.L.toFixed(2)}</td><td>${u.W.toFixed(2)}</td><td>${u.H.toFixed(2)}</td><td>${u.projArea.toFixed(2)}</td><td>${Math.round(u.vol)}</td><td>${Math.round(u.projArea * uPrice)}</td></tr>`;
+      })).join('');
+      const xlsHtml = `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>
+        body{font-family:"Microsoft YaHei",sans-serif;font-size:11pt;}
+        table{border-collapse:collapse;width:100%;margin-bottom:16px;}
+        th,td{border:1px solid #cfd5df;padding:6px 10px;text-align:center;}
+        th{background:#002FA7;color:#ffffff;font-weight:bold;}
+        .title{font-size:15pt;font-weight:bold;color:#002FA7;text-align:left;border:none;}
+        .meta{text-align:left;color:#444;border:none;font-size:10pt;}
+        .sum td{background:#eef2fb;font-weight:bold;color:#002FA7;}
+      </style></head><body>
+      <table>
+        <tr><td colspan="8" class="title">${esc(projName)} · 全屋定制预算明细表</td></tr>
+        <tr><td colspan="8" class="meta">设计机构：${esc(studio)}　｜　城市：${esc(SITE_GEO.city)}　｜　套内面积：${areaSqm} m²　｜　导出日期：${today}</td></tr>
+      </table>
+      <table>
+        <tr><th>配置项</th><th>已选规格</th><th>工艺加价 (元/m²)</th><th>计价说明</th></tr>
+        <tr><td>基准单价</td><td>按投影面积计算</td><td>${Math.round(ST_SPEC.basePrice)}</td><td>长 L × 高 H</td></tr>
+        <tr><td>风格板型</td><td>${esc(p.style.name)}</td><td>+${p.style.add || 0}</td><td>整体风格工艺</td></tr>
+        <tr><td>板材材质</td><td>${esc(p.board.name)}</td><td>+${p.board.add || 0}</td><td>柜体基材</td></tr>
+        <tr><td>门板造型</td><td>${esc(p.doorStyle.name)}</td><td>+${p.doorStyle.add || 0}</td><td>立面造型工艺</td></tr>
+        <tr><td>饰面颜色</td><td>${esc(p.color.name)} (${esc(p.color.hex)})</td><td>+0</td><td>同步 3D 模型色卡</td></tr>
+        <tr><td>岩板产品</td><td>${esc(p.stone.name)}</td><td>+${p.stone.add || 0}</td><td>台面/背板/岛台</td></tr>
+        <tr><td>油漆颜色</td><td>${esc(p.paint.name)}</td><td>+${p.paint.add || 0}</td><td>混油/艺术漆涂装</td></tr>
+        <tr><td>五金灯光</td><td>${esc(p.hw.name)}</td><td>+${p.hw.add || 0}</td><td>铰链/导轨/灯带</td></tr>
+        ${($('#spBudgetNote')?.value || '').trim() ? `<tr><td>预算备注</td><td colspan="3" style="white-space:pre-wrap">${esc(($('#spBudgetNote')?.value || '').trim())}</td></tr>` : ''}
+        <tr class="sum"><td colspan="2">综合单价</td><td>${Math.round(uPrice)} 元/m²</td><td>总预算：¥${Math.round(total).toLocaleString('zh-CN')} 元</td></tr>
+      </table>
+      <table>
+        <tr><th>序号</th><th>功能分区</th><th>柜体件数</th><th>总延米 (m)</th><th>投影面积 (m²)</th><th>总容积 (L)</th><th>综合单价 (元/m²)</th><th>分区预算 (元)</th></tr>
+        ${groupRows}
+        <tr class="sum"><td colspan="2">全屋合计</td><td>${STOR.n}</td><td>${STOR.len.toFixed(2)}</td><td>${STOR.projArea.toFixed(2)}</td><td>${Math.round(STOR.vol)}</td><td>${Math.round(uPrice)}</td><td>${Math.round(total)}</td></tr>
+      </table>
+      <table>
+        <tr><th>序号</th><th>所属分区</th><th>柜体类型</th><th>长 L (m)</th><th>深 W (m)</th><th>高 H (m)</th><th>投影面积 (m²)</th><th>容积 (L)</th><th>单件估算 (元)</th></tr>
+        ${unitRows}
+      </table></body></html>`;
+      const blob = new Blob([xlsHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${projName}_全屋定制预算表_${today}.xls`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const refreshStorBudget = () => {
+      const isVeneer = ST_SPEC.boardId === 'veneer';
+      const paintColorsOnly = ST_CATALOG.paints.filter(x => x.id !== 'none');
+      if (isVeneer && ST_SPEC.paintId === 'none' && paintColorsOnly.length) {
+        ST_SPEC.paintId = paintColorsOnly[0].id;
+        syncCabinetModelColor();
+      }
+      const p = stPicked();
+      const uPrice = stUnitPrice();
+      const total = STOR.projArea * uPrice;
+      $('#spTotalPrice').innerHTML = total >= 10000
+        ? `¥${(total / 10000).toFixed(2)}<small>万（¥${fmtYuan(total)}）</small>`
+        : `¥${fmtYuan(total)}<small>元</small>`;
+      $('#spAreaReadout').textContent = `总投影 ${f1(STOR.projArea)} m²`;
+      $('#spUnitReadout').textContent = `综合 ¥${fmtYuan(uPrice)}/m²`;
+      const finishLabel = p.paint.hex ? `${p.paint.name}` : `${p.color.name}`;
+      if ($('#spSummary')) $('#spSummary').textContent = `${p.style.name} · ${p.board.name} · ${p.doorStyle.name} · ${finishLabel} · ${p.stone.name} · ${p.hw.name}`;
+      $('#spStyleAdd').textContent = addLabel(p.style.add);
+      $('#spBoardAdd').textContent = addLabel(p.board.add);
+      $('#spDoorStyleAdd').textContent = addLabel(p.doorStyle.add);
+      $('#spStoneAdd').textContent = addLabel(p.stone.add);
+      $('#spColorName').textContent = p.color.name;
+      const pModeRow = $('#spPaintModeRow'), pColorRow = $('#spPaintColorRow');
+      const paintMode = ST_SPEC.paintId === 'none' ? 'none' : 'paint';
+      if (pModeRow) pModeRow.style.display = isVeneer ? 'none' : '';
+      if (pColorRow) pColorRow.style.display = (isVeneer || paintMode === 'paint') ? '' : 'none';
+      if ($('#spPaintModeName')) $('#spPaintModeName').textContent = paintMode === 'paint' ? '油漆' : '免漆';
+      $('#spPaintName').textContent = p.paint.hex ? p.paint.name : (paintColorsOnly[0]?.name || '');
+      $('#spHwAdd').textContent = addLabel(p.hw.add);
+      renderChips('#spStyleChips', ST_CATALOG.styles, ST_SPEC.styleId, id => { ST_SPEC.styleId = id; });
+      renderChips('#spBoardChips', ST_CATALOG.boards, ST_SPEC.boardId, id => {
+        ST_SPEC.boardId = id;
+        if (id === 'veneer' && ST_SPEC.paintId === 'none' && paintColorsOnly.length) {
+          ST_SPEC.paintId = paintColorsOnly[0].id;
+          syncCabinetModelColor();
+        }
+      });
+      renderChips('#spDoorStyleChips', ST_CATALOG.doorStyles, ST_SPEC.doorStyleId, id => { ST_SPEC.doorStyleId = id; });
+      renderChips('#spColorChips', ST_CATALOG.colors, ST_SPEC.colorId, id => {
+        ST_SPEC.colorId = id; ST_SPEC.paintId = 'none'; syncCabinetModelColor();
+      }, true);
+      renderChips('#spStoneChips', ST_CATALOG.stones, ST_SPEC.stoneId, id => {
+        ST_SPEC.stoneId = id;
+        openStorPreview('岩板产品规格样板 · SINTERED STONE SLAB', ST_CATALOG.stones.find(x => x.id === id));
+      });
+      renderChips('#spPaintModeChips', [{ id: 'none', name: '免漆', add: 0 }, { id: 'paint', name: '油漆', add: 0 }], paintMode, mode => {
+        ST_SPEC.paintId = mode === 'paint' ? (paintColorsOnly[0]?.id || 'cashmere') : 'none';
+        syncCabinetModelColor();
+      });
+      renderChips('#spPaintChips', paintColorsOnly, ST_SPEC.paintId, id => {
+        ST_SPEC.paintId = id; syncCabinetModelColor();
+      }, true);
+      renderChips('#spHwChips', ST_CATALOG.hardware, ST_SPEC.hwId, id => { ST_SPEC.hwId = id; });
+      if ($('#spBreakdown')) {
+        $('#spBreakdown').textContent = `基准 ¥${Math.round(ST_SPEC.basePrice)} + 板材 ¥${p.board.add} + 造型 ¥${p.doorStyle.add} + 岩板 ¥${p.stone.add} + 五金 ¥${p.hw.add} = ¥${Math.round(uPrice)} / m²`;
+      }
+      const gWrap = $('#spGroupList');
+      if (gWrap) {
+        gWrap.innerHTML = ST_LAYOUT.bands.map(bd => {
+          const gPrice = bd.projArea * uPrice;
+          return `<div class="sp-gitem" data-gi="${bd.g.gi}"><span>${bd.g.name}<small>${bd.n}件 · ${f1(bd.len)}m · 投影${f1(bd.projArea)}m²</small></span><b>${fmtWan(gPrice)}</b></div>`;
+        }).join('');
+        gWrap.querySelectorAll('.sp-gitem').forEach(row => {
+          const gi = Number(row.dataset.gi);
+          row.addEventListener('pointerenter', () => setStorHover(gi));
+          row.addEventListener('pointerleave', () => setStorHover(-1));
+        });
+      }
+      renderHairlines();
+    };
+    specEl.querySelectorAll('.sp-tab').forEach(tab => tab.addEventListener('click', e => {
+      e.stopPropagation();
+      const t = tab.dataset.tab;
+      if (t === 'budget') closeStorPreview(false);
+      specEl.querySelectorAll('.sp-tab').forEach(x => x.classList.toggle('on', x === tab));
+      specEl.querySelectorAll('.sp-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+    }));
+    $('#spPrevClose')?.addEventListener('click', e => { e.stopPropagation(); closeStorPreview(false); });
+    // PC desktop only: dock stone preview card inside the bottom of #storSpec (keep Phone/iPad unchanged)
+    if (!IS_NON_PC && innerWidth > 820) {
+      const pv = $('#storPreview'), lockEl = specEl.querySelector('.sp-lock');
+      if (pv && lockEl && lockEl.parentNode) {
+        lockEl.parentNode.insertBefore(pv, lockEl);
+        document.body.classList.add('pc-dock-preview');
+      }
+    }
+    $('#spPrevLeft')?.addEventListener('click', e => { e.stopPropagation(); setActivePreviewSeries(prevSeriesIdx - 1); });
+    $('#spPrevRight')?.addEventListener('click', e => { e.stopPropagation(); setActivePreviewSeries(prevSeriesIdx + 1); });
+    {
+      let ptx0 = 0, pTrack = false;
+      const swEl = $('#spPrevSwipe');
+      swEl?.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        ptx0 = e.touches[0].clientX; pTrack = true;
+      }, { passive: true });
+      swEl?.addEventListener('touchend', e => {
+        if (!pTrack || !e.changedTouches.length) return;
+        pTrack = false;
+        const dx = e.changedTouches[0].clientX - ptx0;
+        if (Math.abs(dx) > 32) setActivePreviewSeries(dx < 0 ? prevSeriesIdx + 1 : prevSeriesIdx - 1);
+      }, { passive: true });
+    }
+    $('#storPreview')?.addEventListener('click', e => e.stopPropagation());
+    $('#spExportXls')?.addEventListener('click', e => { e.stopPropagation(); exportBudgetExcel(); });
+    {
+      const noteEl = $('#spBudgetNote');
+      const noteKey = `st_note_${PROPOSAL.meta?.name || 'default'}`;
+      if (noteEl) {
+        try { const saved = localStorage.getItem(noteKey); if (saved !== null) noteEl.value = saved; } catch {}
+        noteEl.addEventListener('input', () => { try { localStorage.setItem(noteKey, noteEl.value); } catch {} });
+        noteEl.addEventListener('keydown', e => e.stopPropagation());
+      }
+    }
+    baseInput.addEventListener('input', e => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 0) { ST_SPEC.basePrice = v; refreshStorBudget(); }
+    });
+    $('#spToggle')?.addEventListener('click', e => {
+      e.stopPropagation();
+      specEl.classList.remove('expanded');
+      const col = specEl.classList.toggle('collapsed');
+      $('#spToggle').textContent = col ? '展开配置' : '收起';
+      if ($('#spGrabTxt')) $('#spGrabTxt').textContent = '上滑拉大展示面';
+    });
+    // Mobile swipe-up / tap-to-expand on #storSpec grab handle & header
+    {
+      const setExpanded = on => {
+        specEl.classList.remove('collapsed');
+        specEl.classList.toggle('expanded', !!on);
+        if ($('#spToggle')) $('#spToggle').textContent = '收起';
+        if ($('#spGrabTxt')) $('#spGrabTxt').textContent = on ? '下滑恢复大小' : '上滑拉大展示面';
+      };
+      $('#spGrab')?.addEventListener('click', e => {
+        e.stopPropagation();
+        setExpanded(!specEl.classList.contains('expanded'));
+      });
+      let sy0 = 0, sDragging = false;
+      const onStart = e => {
+        if (!e.touches || e.touches.length !== 1) return;
+        if (!e.target.closest('#spGrab, .sp-hd, .sp-total')) return;
+        sy0 = e.touches[0].clientY; sDragging = true;
+      };
+      const onEnd = e => {
+        if (!sDragging || !e.changedTouches?.length) return;
+        sDragging = false;
+        const dy = e.changedTouches[0].clientY - sy0;
+        if (dy < -28) setExpanded(true);
+        else if (dy > 32) setExpanded(false);
+      };
+      specEl.addEventListener('touchstart', onStart, { passive: true });
+      specEl.addEventListener('touchend', onEnd, { passive: true });
+    }
+    specEl.addEventListener('click', e => e.stopPropagation());
+    specEl.addEventListener('keydown', e => e.stopPropagation());
+    specEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    refreshStorBudget();
+    syncCabinetModelColor();
+  }
+}
 
 {
   const pubPct = Math.round(PUB_AREA / SLAB_AREA * 100);
@@ -2547,7 +3770,8 @@ document.title = `${projName} · ${SITE_GEO.city.replace(/\s*·\s*/g, '')}`;
   $('#lgSize').textContent = `${fmtMM(bx1 - bx0)}×${fmtMM(bz1 - bz0)}`;
   $('#lgFurn').textContent = `${(FL0.furniture || []).length}件`;
   $('#lgRooms').textContent = `${FLOOR_LABELS.length}间`;
-  $('#lgStor').textContent = `${STOR.n}组 · ${f1(STOR.len)}m · ${f1(STOR.area)}m² · ${(STOR.area / SLAB_AREA * 100).toFixed(1)}%`;
+  $('#lgStor').textContent = `${STOR.n}组 · ${f1(STOR.len)}m · 占地 ${f1(STOR.area)}m²`;
+  if ($('#lgProj')) $('#lgProj').textContent = `${f1(STOR.projArea)} m²`;
   $('#lgVol').textContent = `${fmtL(STOR.vol)}L`;
 }
 
@@ -2557,7 +3781,7 @@ function lockExportBase(spaceId) {
   if (!sp) return false;
   document.body.className = 'show-3d hide-cad record ready';
   $('#chap').classList.remove('on'); $('#legend').classList.remove('on');
-  $('#solar').classList.remove('on'); $('#stor').classList.remove('on');
+  $('#solar').classList.remove('on'); $('#stor').classList.remove('on'); $('#storSpec')?.classList.remove('on');
   $('#liv').classList.remove('on'); $('#cover').classList.remove('on'); $('#ending').classList.remove('on');
   setPlateMode(null, null, true);
   stepWall(0, 0);
@@ -2631,6 +3855,19 @@ if (EXPORT_BASE) {
   });
   document.body.classList.add('ready');
   window.__ready = true;
+  window.__setLoadTarget?.(100);
+  // Warm 2K render plates quietly in background after initial paint so startup stays instant
+  setTimeout(() => {
+    Object.values(PLATES).forEach((im, idx) => setTimeout(() => ensurePlateLoaded(im), idx * 180));
+  }, 1600);
+  const fiEnterBtn = $('#fiEnter');
+  if (fiEnterBtn) {
+    fiEnterBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      $('#veil')?.classList.add('dismiss');
+      go(BT.COVER, { instant: true, coverPhase: 'title' });
+    });
+  }
   let last = performance.now();
   function loop(now) { requestAnimationFrame(loop); step(Math.min(0.05, (now - last) / 1000)); last = now; }
   requestAnimationFrame(loop);
