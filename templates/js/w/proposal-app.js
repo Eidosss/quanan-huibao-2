@@ -2030,6 +2030,7 @@ function closeStorPreview(instant = false) {
   ST.focusT = 0;
   ST.stoneMode = false;
   $('#storPreview')?.classList.remove('on');
+  if (beat === BT.STOR) { ST.kT = 1; syncStorButtons(); }
   if (instant) {
     ST.focus = 0;
     const flObj = floors[f0Key];
